@@ -1,108 +1,30 @@
-import Post from "../models/post-model.js";
+// The author always comes from the login token, so "user" is not accepted here.
+const requiredText = (label, max) => ({
+  in: ["body"],
+  exists: { errorMessage: `${label} field is required`, bail: true },
+  isString: { errorMessage: `${label} must be a string`, bail: true },
+  trim: true,
+  notEmpty: { errorMessage: `${label} cannot be empty` },
+  isLength: {
+    options: { max },
+    errorMessage: `${label} cannot be longer than ${max} characters`
+  }
+});
+
 export const postSchemaValidation = {
-  user: {
-    exists: {
-      errorMessage: "User field is required"
-    },
-    notEmpty: {
-      errorMessage: "User ID cannot be empty"
-    },
-    isMongoId: {
-      errorMessage: "User ID must be a valid MongoDB ObjectId"
-    }
-  },
-  body: {
-    exists: {
-      errorMessage: "Body field is required"
-    },
-    notEmpty: {
-      errorMessage: "Body cannot be empty"
-    },
-    isString: {
-      errorMessage: "Body must be a string"
-    },
-    trim: true,
-    isLength: {
-      options: { min: 1, max: 5000 },
-      errorMessage: "Body must be between 1 and 5000 characters"
-    }
-  },
+  title: requiredText("Title", 255),
+  body: requiredText("Body", 5000),
   keywords: {
-    exists: {
-      errorMessage: "Keywords field is required"
-    },
-    notEmpty: {
-      errorMessage: "Keywords cannot be empty"
-    },
-    isString: {
-      errorMessage: "Keywords must be a string"
-    },
-    trim: true,
+    in: ["body"],
+    optional: true,
+    isString: { errorMessage: "Keywords must be a string" },
     isLength: {
       options: { max: 255 },
       errorMessage: "Keywords cannot be longer than 255 characters"
-    }
-  },
-  comments: {
-    optional: true,
-    isArray: {
-      errorMessage: "Comments must be an array"
-    },
-    custom: {
-      options: (value) => Array.isArray(value) && value.every((comment) => commentSchemaValidation(comment)),
-      errorMessage: "Each comment must be a valid comment object"
-    }
-  },
-  likes: {
-    optional: true,
-    isArray: {
-      errorMessage: "Likes must be an array"
     }
   }
 };
 
 export const commentSchemaValidation = {
-  title: {
-    exists: {
-      errorMessage: "Title field is required"
-    },
-    notEmpty: {
-      errorMessage: "Title cannot be empty"
-    },
-    isString: {
-      errorMessage: "Title must be a string"
-    },
-    trim: true,
-    isLength: {
-      options: { min: 1, max: 255 },
-      errorMessage: "Title must be between 1 and 255 characters"
-    }
-  },
-  body: {
-    exists: {
-      errorMessage: "Body field is required"
-    },
-    notEmpty: {
-      errorMessage: "Body cannot be empty"
-    },
-    isString: {
-      errorMessage: "Body must be a string"
-    },
-    trim: true,
-    isLength: {
-      options: { min: 1, max: 5000 },
-      errorMessage: "Body must be between 1 and 5000 characters"
-    }
-  },
-  user: {
-    exists: {
-      errorMessage: "User field is required"
-    },
-    notEmpty: {
-      errorMessage: "User ID cannot be empty"
-    },
-    isMongoId: {
-      errorMessage: "User ID must be a valid MongoDB ObjectId"
-    }
-  }
+  body: requiredText("Comment", 5000)
 };
