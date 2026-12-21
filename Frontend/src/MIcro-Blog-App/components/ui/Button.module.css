@@ -83,3 +83,7 @@
     min-height: 44px;
   }
 }
+
+.button svg {
+  flex-shrink: 0;
+}
