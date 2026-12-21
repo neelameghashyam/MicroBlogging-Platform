@@ -5,6 +5,7 @@ import 'bootstrap/dist/css/bootstrap.min.css'; // Importing Bootstrap
 export default function PostCreation() {
     const [body, setBody] = useState('');
     const [title, setTitle] = useState('');
+    const [keywords, setKeywords] = useState('');
     const [file, setFile] = useState();
     const { handlePostCreation } = useContext(AuthContext);
 
@@ -13,14 +14,14 @@ export default function PostCreation() {
         const formData = {
             title: title,
             body: body,
+            keywords: keywords,
             file: file
         };
-
-        console.log(formData)
 
         await handlePostCreation(formData);
         setBody('');
         setTitle('');
+        setKeywords('');
         setFile(null);
     };
 
@@ -51,6 +52,17 @@ export default function PostCreation() {
                                 placeholder="What's on your mind?"
                                 rows="4"
                                 required
+                            />
+                        </div>
+                        <div className="mb-3">
+                            <label className="form-label" htmlFor="keywords">Keywords</label>
+                            <input
+                                type="text"
+                                className="form-control"
+                                id="keywords"
+                                value={keywords}
+                                onChange={(e) => setKeywords(e.target.value)}
+                                maxLength={255}
                             />
                         </div>
                         <div className="mb-3">

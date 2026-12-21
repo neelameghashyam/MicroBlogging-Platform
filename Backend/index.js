@@ -11,6 +11,8 @@ import profileCntrl from "./app/controllers/profile-cntrl.js";
 import { postSchemaValidation, commentSchemaValidation } from "./app/validators/post-validation.js";
 import postCntrl from "./app/controllers/posts-cntrl.js";
 import authorization from "./app/middlewares/authorization.js";
+import devCntrl from "./app/controllers/dev-cntrl.js";
+import devOnly, { devSwitcherEnabled } from "./app/middlewares/devOnly.js";
 import { fileURLToPath } from "url";
 import path from "path";
 
@@ -55,6 +57,12 @@ app.get('/api/post/all-posts', authenticateUser, postCntrl.allPosts);
 app.put('/api/post/comments/:id', authenticateUser, checkSchema(commentSchemaValidation), postCntrl.comment);
 app.put('/api/post/remove-comment/:id', authenticateUser, postCntrl.deleteComment);
 app.delete('/api/post/delete/:id', authenticateUser, authorization(["admin", "moderator", "user"]), postCntrl.deletePost);
+
+// Dev user switcher (passwordless login, local development only)
+if (devSwitcherEnabled()) {
+  app.get('/api/dev/users', devOnly, devCntrl.users);
+  app.post('/api/dev/login/:id', devOnly, devCntrl.loginAs);
+}
 
 app.listen(port, () => {
   console.log('Server is running at port No:', port);
