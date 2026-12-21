@@ -1,0 +1,136 @@
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: var(--sidebar-width);
+  height: 100vh;
+  padding: var(--space-5) var(--space-3) var(--space-4);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+}
+
+.home {
+  align-self: flex-start;
+  margin: 0 var(--space-3) var(--space-6);
+  border-radius: var(--radius-control);
+}
+
+.nav {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 42px;
+  padding: 0 var(--space-3);
+  font-weight: 500;
+  color: #475569;
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.link:hover {
+  color: var(--color-text);
+  background: var(--color-subtle);
+}
+
+.link.active {
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-4) var(--space-2) 0;
+  margin-top: auto;
+}
+
+.identity {
+  flex: 1;
+  min-width: 0;
+}
+
+.identity strong,
+.identity span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity strong {
+  font-weight: 600;
+}
+
+.identity span {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  text-transform: capitalize;
+}
+
+.logout {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.logout:hover {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+@media (max-width: 1199px) {
+  .sidebar {
+    width: var(--sidebar-width-compact);
+  }
+
+  .home {
+    align-self: center;
+    margin-inline: 0;
+  }
+
+  /* Hidden visually, still read by screen readers */
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .identity {
+    display: none;
+  }
+
+  .link {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .account {
+    flex-direction: column;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .sidebar {
+    display: none;
+  }
+}
