@@ -17,3 +17,7 @@
   margin-top: var(--space-1);
   color: var(--color-text-secondary);
 }
+
+.header > :last-child:not(:first-child) {
+  flex-shrink: 0;
+}
