@@ -1,0 +1,112 @@
+.count {
+  margin-bottom: var(--space-3);
+  color: var(--color-text-secondary);
+}
+
+.table {
+  width: 100%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-spacing: 0;
+  border-collapse: separate;
+  border-radius: var(--radius-card);
+}
+
+.table th {
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-align: left;
+}
+
+.table td {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.user div {
+  min-width: 0;
+}
+
+.user strong,
+.user span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.user strong {
+  font-weight: 600;
+}
+
+.user div span {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+
+.role {
+  text-transform: capitalize;
+}
+
+.role select {
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  text-transform: capitalize;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.actions {
+  text-align: right;
+}
+
+/* Each row becomes a card on small screens */
+@media (max-width: 767px) {
+  .table,
+  .table tbody {
+    display: grid;
+    gap: var(--space-3);
+    background: none;
+    border: 0;
+  }
+
+  .table thead {
+    display: none;
+  }
+
+  .table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+  }
+
+  .table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .table td:first-child {
+    flex-basis: 100%;
+  }
+
+  .actions {
+    margin-left: auto;
+  }
+
+  .role select {
+    min-height: 40px;
+    font-size: var(--text-md);
+  }
+}

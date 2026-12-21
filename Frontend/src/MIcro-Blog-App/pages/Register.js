@@ -1,41 +1,49 @@
 import { useState, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import AuthContext from '../context/AuthContext';
-import '../css/register.css'; // Import the CSS file
+import AuthLayout from '../components/auth/AuthLayout';
+import PasswordRules from '../components/auth/PasswordRules';
+import Button from '../components/ui/Button';
+import FormField from '../components/ui/FormField';
+import { isStrongPassword } from '../utils/password';
+import styles from '../components/auth/AuthForm.module.css';
 
 export default function Register() {
     const { handleRegister } = useContext(AuthContext);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [errors, setErrors] = useState({});
+    const [message, setMessage] = useState('');
+    const [saving, setSaving] = useState(false);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        const formData = {
-            email: email,
-            password: password 
-        };
-        // runClientSideValidations()
-        // after client side validations pass
-        handleRegister(formData);
+        const found = {};
+        if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = 'Enter a valid email address.';
+        if (!isStrongPassword(password)) found.password = 'Your password needs to meet every requirement below.';
+        setErrors(found);
+        setMessage('');
+        if (Object.keys(found).length > 0) return;
+
+        setSaving(true);
+        const result = await handleRegister({ email, password });
+        setSaving(false);
+        if (!result.ok) {
+            setErrors(result.fields);
+            if (Object.keys(result.fields).length === 0) setMessage(result.message);
+        }
     };
 
     return (
-        <div className="register-container"> {/* Add CSS class */}
-            <h2>Register Page</h2>
-            <form onSubmit={handleSubmit}>
-                <input 
-                    type="text" 
-                    placeholder='Enter email' 
-                    value={email} 
-                    onChange={e => setEmail(e.target.value)} 
-                /> 
-                <input 
-                    type="password" 
-                    placeholder='Enter password' 
-                    value={password} 
-                    onChange={e => setPassword(e.target.value)} 
-                /> 
-                <input type="submit" value="Register" /> {/* Add value for better button text */}
+        <AuthLayout title="Create your account" description="Join MicroBlog to post, comment and follow people."
+            footer={<>Already have an account? <Link to="/login">Log in</Link></>}>
+            <form className={styles.form} onSubmit={handleSubmit} noValidate>
+                {message && <p className={styles.message} role="alert">{message}</p>}
+                <FormField label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} error={errors.email} autoComplete="email" placeholder="you@example.com" />
+                <FormField label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} error={errors.password} autoComplete="new-password" />
+                <PasswordRules value={password} />
+                <Button type="submit" loading={saving}>Create account</Button>
             </form>
-        </div>
+        </AuthLayout>
     );
 }
