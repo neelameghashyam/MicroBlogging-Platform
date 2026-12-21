@@ -1,0 +1,137 @@
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.main {
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.byline {
+  flex: 1;
+  min-width: 0;
+}
+
+.byline strong {
+  display: block;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.byline time {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  margin-top: var(--space-1);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: #334155;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.media {
+  max-width: 100%;
+  max-height: 460px;
+  margin-top: var(--space-4);
+  border-radius: var(--radius-control);
+}
+
+video.media {
+  width: 100%;
+}
+
+.attachment {
+  display: inline-block;
+  margin-top: var(--space-3);
+  font-weight: 500;
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.keywords a {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+}
+
+.keywords a:hover {
+  text-decoration: underline;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0 -10px;
+}
+
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.actions button:hover {
+  color: var(--color-text);
+  background: var(--color-subtle);
+}
+
+.actions button.liked {
+  color: var(--color-danger);
+}
+
+.liked svg {
+  fill: currentColor;
+  animation: pop 200ms ease;
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.2);
+  }
+}
+
+@media (max-width: 767px) {
+  .main {
+    padding: var(--space-4) var(--space-4) var(--space-2);
+  }
+}
