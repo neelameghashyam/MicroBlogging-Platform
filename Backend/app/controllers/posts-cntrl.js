@@ -1,13 +1,18 @@
 import Post from "../models/post-model.js";
+import { validationResult } from "express-validator";
+
 const postCntrl = {};
 
 // Create a new post
 postCntrl.create = async (req, res) => {
-    const body = req.body;
-    console.log(body)
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { title, body, keywords } = req.body;
     try {
-        const post = new Post(body);
-        post.user = req.userID;
+        const post = new Post({ title, body, keywords, user: req.userID });
 
         // Handling file upload
         const file = req.file ? `/uploads/${req.file.filename}` : undefined;
@@ -24,6 +29,11 @@ postCntrl.create = async (req, res) => {
 
 // Edit a post
 postCntrl.edit = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+
     const { id } = req.params;
 
     try {
@@ -46,7 +56,7 @@ postCntrl.edit = async (req, res) => {
         // Updating the post fields
         post.title = body.title || post.title;
         post.body = body.body || post.body;
-        post.keywords = body.keywords || post.keywords;
+        post.keywords = body.keywords ?? post.keywords;
 
         // Handling file upload if exists
         const file = req.file ? `/uploads/${req.file.filename}` : undefined;
@@ -135,6 +145,11 @@ postCntrl.getPostsOfUser = async (req, res) => {
 
 // Add a comment to a post
 postCntrl.comment = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+
     const { id } = req.params;
     const { body } = req.body;
 
@@ -161,14 +176,21 @@ postCntrl.deleteComment = async (req, res) => {
     const { postId } = req.body; // Post ID
 
     try {
-        const post = await Post.findByIdAndUpdate(
-            postId,
-            { $pull: { comments: { _id: id } } },
-            { new: true }
-        );
+        const post = await Post.findById(postId);
         if (!post) {
             return res.status(404).json({ error: "Post not found" });
         }
+        const comment = post.comments.id(id);
+        if (!comment) {
+            return res.status(404).json({ error: "Comment not found" });
+        }
+
+        // Allow admin, moderator, or comment author to delete
+        const isModerator = req.role === "admin" || req.role === "moderator";
+        if (!isModerator && String(comment.user) !== req.userID) {
+            return res.status(403).json({ error: "You can only delete your own comments" });
+        }
+        await post.updateOne({ $pull: { comments: { _id: id } } });
         res.status(200).json({ message: "Comment removed successfully" });
     } catch (err) {
         res.status(500).json({ error: err.message });

@@ -60,7 +60,7 @@ userCtrl.resetPassword= async (req,res)=>{
     }
     const {password,newPassword } = req.body
     try{
-        const user= await User.findById(req.userId)
+        const user= await User.findById(req.userID)
         if(user){
             const valid= await bcryptjs.compare(password,user.password)
             if(valid){
