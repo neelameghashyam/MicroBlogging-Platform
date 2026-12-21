@@ -1,168 +1,67 @@
-import { useEffect, useState, useContext } from "react";
-import axios from "../config/axios";
-import AuthContext from "../context/AuthContext";
-import 'bootstrap/dist/css/bootstrap.min.css'; // Import Bootstrap CSS
-import '../css/allposts.css'; // Custom CSS for additional styles
+import { useCallback, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { SearchX, X } from 'lucide-react';
+import { usePeople } from '../context/PeopleContext';
+import useMediaQuery from '../hooks/useMediaQuery';
+import usePosts from '../hooks/usePosts';
+import PostList from '../components/posts/PostList';
+import TrendingTopics from '../components/posts/TrendingTopics';
+import Button from '../components/ui/Button';
+import EmptyState from '../components/ui/EmptyState';
+import PageHeader from '../components/ui/PageHeader';
+import SearchInput from '../components/ui/SearchInput';
+import Tabs from '../components/ui/Tabs';
+import { fetchAllPosts } from '../utils/api';
+import { countTopics, newestFirst, parseKeywords } from '../utils/format';
+import styles from './AllPosts.module.css';
+
+const SORTS = [{ value: 'recent', label: 'Recent' }, { value: 'popular', label: 'Popular' }];
+const engagement = (post) => post.likes.length + post.comments.length;
 
 export default function AllPosts() {
-    const { state } = useContext(AuthContext);
-    const [posts, setPosts] = useState([]);
-    const [profile, setProfile] = useState({});
-    const [commentTexts, setCommentTexts] = useState({}); // To track comment input for each post
-    const [trigger, setTrigger] = useState(true);
+    const { nameOf } = usePeople();
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const topic = params.get('topic');
+    const [search, setSearch] = useState('');
+    const [sort, setSort] = useState('recent');
+    // On desktop the right sidebar already lists topics
+    const showTopics = !useMediaQuery('(min-width: 1200px)');
+    const { posts, ...list } = usePosts(useCallback(fetchAllPosts, []));
 
-    useEffect(() => {
-        if (state.user && state.user._id) {
-            const fetchProfile = async () => {
-                try {
-                    const profileResponse = await axios.get(`/api/profile/get/${state.user._id}`, {
-                        headers: { 'Authorization': localStorage.getItem('token') },
-                    });
-                    setProfile(profileResponse.data);
-                } catch (err) {
-                    console.error('Error fetching user profile:', err);
-                }
-            };
+    const topics = useMemo(() => countTopics(posts).slice(0, 8), [posts]);
+    const term = search.trim().toLowerCase();
+    const results = posts
+        .filter(post => !topic || parseKeywords(post.keywords).includes(topic))
+        .filter(post => [post.title, post.body, post.keywords, nameOf(post.user)].some(text => text?.toLowerCase().includes(term)))
+        .sort((a, b) => (sort === 'popular' ? engagement(b) - engagement(a) : 0) || newestFirst(a, b));
 
-            fetchProfile();
-        }
-    }, [state.user]);
-
-    useEffect(() => {
-        const fetchPosts = async () => {
-            try {
-                const response = await axios.get('/api/post/all-posts', {
-                    headers: { 'Authorization': localStorage.getItem('token') }
-                });
-                setPosts(response.data);
-            } catch (err) {
-                console.error('Error fetching posts:', err);
-            }
-        };
-        fetchPosts();
-    }, [profile.following, trigger]);
-
-    const handleLike = async (postId) => {
-        if (!profile.user) return; // Ensure profile.user exists
-
-        try {
-            await axios.put(`/api/post/like/${postId}`, {}, {
-                headers: { 'Authorization': localStorage.getItem('token') }
-            });
-            setPosts(prevPosts =>
-                prevPosts.map(post =>
-                    post._id === postId ? { ...post, likes: [...post.likes, profile.user] } : post
-                )
-            );
-        } catch (err) {
-            console.error('Error liking post:', err);
-        }
-    };
-
-    const handleDisLike = async (postId) => {
-        if (!profile.user) return; // Ensure profile.user exists
-
-        try {
-            await axios.put(`/api/post/like/${postId}`, {}, {
-                headers: { 'Authorization': localStorage.getItem('token') }
-            });
-            setPosts(prevPosts =>
-                prevPosts.map(post =>
-                    post._id === postId ? { ...post, likes: post.likes.filter(userId => userId !== profile.user) } : post
-                )
-            );
-        } catch (err) {
-            console.error('Error unliking post:', err);
-        }
-    };
-
-    const handleCommentChange = (postId, text) => {
-        setCommentTexts({
-            ...commentTexts,
-            [postId]: text,
-        });
-    };
-
-    const handleComment = async (postId) => {
-        if (!state.user) return; // Ensure state.user exists
-
-        try {
-            const commentText = commentTexts[postId] || ''; // Get the comment text for the specific post
-            if (!commentText.trim()) return; // Prevent posting empty comments
-            const response = await axios.put(`/api/post/comments/${postId}`, { body: commentText, user: state.user }, {
-                headers: { 'Authorization': localStorage.getItem('token') }
-            });
-            setPosts(prevPosts =>
-                prevPosts.map(post =>
-                    post._id === postId ? { ...post, comments: [...post.comments, response.data.comment] } : post
-                )
-            );
-            setCommentTexts(prev => ({ ...prev, [postId]: '' })); // Clear the comment input for the specific post
-            setTrigger(!trigger); // Trigger refresh
-        } catch (err) {
-            console.error('Error adding comment:', err);
-        }
-    };
-
-    const handleDeleteComment = async (postId, commentId) => {
-        try {
-            await axios.put(`/api/post/remove-comment/${commentId}`, { postId }, {
-                headers: { 'Authorization': localStorage.getItem('token') }
-            });
-            setPosts(prevPosts =>
-                prevPosts.map(post =>
-                    post._id === postId ? { ...post, comments: post.comments.filter(comment => comment._id !== commentId) } : post
-                )
-            );
-        } catch (err) {
-            console.error('Error deleting comment:', err);
-        }
+    const clearFilters = () => {
+        setSearch('');
+        navigate('/allPosts');
     };
 
     return (
-        <div className="container mt-5">
-            <h2 className="text-center mb-4 text-primary">All Posts</h2>
-            <div className="row">
-                {posts.map(post => (
-                    <div key={post._id} className="col-12 mb-4">
-                        <div className="card shadow-lg">
-                            <div className="card-body">
-                                <h5 className="card-title text-dark">{post.title}</h5>
-                                <p className="card-text text-muted">{post.body}</p>
-                                <p className="card-text"><strong>Keywords:</strong> {post.keywords}</p>
-                                <p>
-                                    <strong>Likes:</strong> {post.likes?.length || 0}
-                                    {profile.user && post.likes?.includes(profile.user) ? (
-                                        <button className="btn btn-danger ms-2" onClick={() => handleDisLike(post._id)}>Unlike</button>
-                                    ) : (
-                                        <button className="btn btn-primary ms-2" onClick={() => handleLike(post._id)}>Like</button>
-                                    )}
-                                </p>
-                                <p><strong>Comments:</strong> {post.comments?.length || 0}</p>
-                                {post.comments?.map(comment => (
-                                    comment && comment.body ? (
-                                        <div key={comment._id} className="mb-2">
-                                            <p className="mb-1">{comment.body}</p>
-                                            {comment.user === state.user?._id && (
-                                                <button className="btn btn-danger btn-sm" onClick={() => handleDeleteComment(post._id, comment._id)}>Delete</button>
-                                            )}
-                                        </div>
-                                    ) : null
-                                ))}
-                                <div className="mt-3">
-                                    <textarea
-                                        className="form-control"
-                                        value={commentTexts[post._id] || ''}
-                                        onChange={(e) => handleCommentChange(post._id, e.target.value)}
-                                        placeholder="Write a comment..."
-                                    ></textarea>
-                                    <button className="btn btn-success mt-2" onClick={() => handleComment(post._id)}>Post Comment</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
+        <>
+            <PageHeader title="Explore" description="Find posts and topics from everyone on MicroBlog." />
+            <SearchInput label="Search posts, keywords or authors" value={search} onChange={setSearch} />
+            {showTopics && topics.length > 0 && <div className={styles.topics}><TrendingTopics topics={topics} active={topic} /></div>}
+            <Tabs label="Sort posts" options={SORTS} value={sort} onChange={setSort} />
+            {topic && (
+                <p className={styles.filter}>
+                    Showing posts about <strong>#{topic}</strong>
+                    <Button variant="ghost" size="sm" icon={X} onClick={() => navigate('/allPosts')}>Clear</Button>
+                </p>
+            )}
+            <PostList key={`${topic}|${term}|${sort}`} posts={results} {...list} empty={
+                term || topic ? (
+                    <EmptyState icon={SearchX} title="No matching posts" action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}>
+                        Try a different word or topic.
+                    </EmptyState>
+                ) : (
+                    <EmptyState title="No posts yet" action={<Button to="/post-creation">Create a post</Button>}>Be the first to share something.</EmptyState>
+                )
+            } />
+        </>
     );
 }

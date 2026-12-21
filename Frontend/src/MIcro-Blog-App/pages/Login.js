@@ -1,39 +1,40 @@
 import { useState, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import AuthContext from '../context/AuthContext';
-import '../css/login.css'; // Import the CSS file
+import AuthLayout from '../components/auth/AuthLayout';
+import Button from '../components/ui/Button';
+import FormField from '../components/ui/FormField';
+import styles from '../components/auth/AuthForm.module.css';
 
 export default function Login() {
     const { handleLogin } = useContext(AuthContext);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
+    const [message, setMessage] = useState('');
+    const [saving, setSaving] = useState(false);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        const formData = {
-            email: email,
-            password: password 
-        };
-        handleLogin(formData);
+        if (!email.trim() || !password) {
+            setMessage('Enter your email and password.');
+            return;
+        }
+        setMessage('');
+        setSaving(true);
+        const result = await handleLogin({ email, password });
+        setSaving(false);
+        if (!result.ok) setMessage(result.message);
     };
 
     return (
-        <div className="login-container"> {/* Add CSS class */}
-            <h2>Login Page</h2>
-            <form onSubmit={handleSubmit}>
-                <input 
-                    type="text" 
-                    placeholder='Enter email' 
-                    value={email} 
-                    onChange={e => setEmail(e.target.value)} 
-                /> 
-                <input 
-                    type="password" 
-                    placeholder='Enter password' 
-                    value={password} 
-                    onChange={e => setPassword(e.target.value)} 
-                /> 
-                <input type="submit" value="Login" /> {/* Add value for better button text */}
+        <AuthLayout title="Welcome back" description="Log in to see what people are sharing."
+            footer={<>New to MicroBlog? <Link to="/register">Create an account</Link></>}>
+            <form className={styles.form} onSubmit={handleSubmit} noValidate>
+                {message && <p className={styles.message} role="alert">{message}</p>}
+                <FormField label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
+                <FormField label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+                <Button type="submit" loading={saving}>Log in</Button>
             </form>
-        </div>
+        </AuthLayout>
     );
 }

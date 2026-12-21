@@ -1,115 +1,87 @@
-import { useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
+import { Heart, MessageCircle, Pencil, SquarePen, Trash2 } from 'lucide-react';
 import AuthContext from '../context/AuthContext';
-import axios from '../config/axios';
-import "../css/dashBoard.css";
+import usePosts from '../hooks/usePosts';
+import DeletePostDialog from '../components/posts/DeletePostDialog';
+import PostForm from '../components/posts/PostForm';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import EmptyState from '../components/ui/EmptyState';
+import ErrorState from '../components/ui/ErrorState';
+import LoadingSkeleton from '../components/ui/LoadingSkeleton';
+import PageHeader from '../components/ui/PageHeader';
+import { fetchUserPosts } from '../utils/api';
+import { fullDate, newestFirst, parseKeywords, plural, timeAgo } from '../utils/format';
+import styles from './Dashboard.module.css';
+
+const total = (posts, field) => posts.reduce((sum, post) => sum + post[field].length, 0);
+
+function PostRow({ post, actions }) {
+    const [editing, setEditing] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const handleEdit = async (values) => {
+        const result = await actions.editPost(post, values);
+        if (result.ok) setEditing(false);
+        return result;
+    };
+
+    if (editing) {
+        return (
+            <li className={styles.row}>
+                <PostForm initial={post} submitLabel="Save changes" autoFocus onSubmit={handleEdit} onCancel={() => setEditing(false)} />
+            </li>
+        );
+    }
+
+    return (
+        <li className={styles.row}>
+            <div className={styles.heading}>
+                <h2>{post.title}</h2>
+                <div className={styles.buttons}>
+                    <Button variant="ghost" size="sm" icon={Pencil} aria-label={`Edit “${post.title}”`} onClick={() => setEditing(true)}>Edit</Button>
+                    <Button variant="ghost" size="sm" icon={Trash2} aria-label={`Delete “${post.title}”`} onClick={() => setDeleting(true)}>Delete</Button>
+                </div>
+            </div>
+            <p className={styles.preview}>{post.body}</p>
+            <div className={styles.meta}>
+                <time dateTime={post.createdAt} title={fullDate(post.createdAt)}>{timeAgo(post.createdAt)}</time>
+                <span><Heart size={14} aria-hidden="true" />{plural(post.likes.length, 'like')}</span>
+                <span><MessageCircle size={14} aria-hidden="true" />{plural(post.comments.length, 'comment')}</span>
+                {parseKeywords(post.keywords).map(keyword => <Badge key={keyword}>#{keyword}</Badge>)}
+            </div>
+            {deleting && <DeletePostDialog post={post} onDelete={actions.deletePost} onClose={() => setDeleting(false)} />}
+        </li>
+    );
+}
 
 export default function Dashboard() {
     const { state } = useContext(AuthContext);
-    const [posts, setPosts] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [editMode, setEditMode] = useState(null);
-    const [editTitle, setEditTitle] = useState("");
-    const [editBody, setEditBody] = useState("");
-    const [editKeywords, setEditKeywords] = useState("");
-
-    useEffect(() => {
-        const fetchPosts = async () => {
-            if (!state.user) {
-                setLoading(true);
-                return;
-            }
-
-            try {
-                const response = await axios.get(`/api/post/get-posts/${state.user._id}`, {
-                    headers: { 'Authorization': localStorage.getItem('token') }
-                });
-                setPosts(response.data);
-            } catch (err) {
-                console.error('Error fetching posts:', err);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchPosts();
-    }, [state.user]);
-
-    if (loading) {
-        return <p>Loading...</p>;
-    }
-
-    const handleEdit = (post) => {
-        setEditMode(post._id);
-        setEditTitle(post.title);
-        setEditBody(post.body);
-        setEditKeywords(post.keywords);
-    };
-
-    const handleUpdate = async (postId) => {
-        try {
-            const updateData = {
-                title: editTitle,
-                body: editBody,
-                keywords: editKeywords,
-            };
-
-            const response = await axios.put(`/api/post/edit/${postId}`, updateData, {
-                headers: { 'Authorization': localStorage.getItem('token') }
-            });
-
-            setPosts(posts.map(post => post._id === postId ? response.data : post));
-            setEditMode(null); // Exit edit mode after update
-        } catch (err) {
-            console.error('Error updating post:', err);
-        }
-    };
-
-    const handleEditChange = (e) => {
-        const { name, value } = e.target;
-        if (name === "title") setEditTitle(value);
-        if (name === "body") setEditBody(value);
-        if (name === "keywords") setEditKeywords(value);
-    };
+    const userId = state.user._id;
+    const load = useCallback(async () => (await fetchUserPosts(userId)).sort(newestFirst), [userId]);
+    const { posts, status, reload, actions } = usePosts(load);
 
     return (
-        <div className="container">
-            <h2>Welcome, {state.user.username}</h2>
-            {posts.map(post => (
-                <div key={post._id} className="post">
-                    {editMode === post._id ? (
-                        <div>
-                            <input
-                                name="title"
-                                value={editTitle}
-                                onChange={handleEditChange}
-                                placeholder="Title"
-                            /><br />
-                            <textarea
-                                name="body"
-                                value={editBody}
-                                onChange={handleEditChange}
-                                placeholder="Body"
-                            /><br />
-                            <input
-                                name="keywords"
-                                value={editKeywords}
-                                onChange={handleEditChange}
-                                placeholder="Keywords"
-                            /><br />
-                            <button onClick={() => handleUpdate(post._id)}>Save</button>
-                            <button onClick={() => setEditMode(null)}>Cancel</button>
-                        </div>
-                    ) : (
-                        <div>
-                            <p>Title: {post.title}</p>
-                            <p>Body: {post.body}</p>
-                            <p>Keywords: {post.keywords}</p>
-                            <p>Likes: {post.likes.length} | Comments: {post.comments.length}</p>
-                            <button onClick={() => handleEdit(post)}>Edit</button>
-                        </div>
-                    )}
-                </div>
-            ))}
-        </div>
+        <>
+            <PageHeader title="Dashboard" description="Manage everything you've published."
+                action={<Button to="/post-creation" icon={SquarePen}>New post</Button>} />
+            {status === 'loading' && <LoadingSkeleton lines={2} />}
+            {status === 'error' && <ErrorState title="Couldn't load your posts" message="Check your connection and try again." onRetry={reload} />}
+            {status === 'ready' && posts.length === 0 && (
+                <EmptyState title="You haven't posted yet" action={<Button to="/post-creation">Create your first post</Button>}>
+                    Your posts will appear here so you can edit or delete them.
+                </EmptyState>
+            )}
+            {status === 'ready' && posts.length > 0 && (
+                <>
+                    <p className={styles.summary}>
+                        {plural(posts.length, 'post')} with {plural(total(posts, 'likes'), 'like')} and {plural(total(posts, 'comments'), 'comment')}
+                    </p>
+                    <ul className={styles.list}>
+                        {posts.map(post => <PostRow key={post._id} post={post} actions={actions} />)}
+                    </ul>
+                </>
+            )}
+        </>
     );
 }
