@@ -8,7 +8,18 @@ const userSchema= new Schema({
     },
     resettoken:String,
     resetTokenExpiration: Date
-},{timestamps:true})
+},{
+    timestamps:true,
+    // Never send secrets to the client
+    toJSON:{
+        transform:(doc,ret)=>{
+            delete ret.password
+            delete ret.resettoken
+            delete ret.resetTokenExpiration
+            return ret
+        }
+    }
+})
 
 const User=model("User",userSchema)
 

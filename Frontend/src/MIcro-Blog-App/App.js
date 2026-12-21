@@ -18,6 +18,7 @@ import '../App.css'; // Import the CSS file
 import AllProfiles from './pages/AllProfiles';
 import AllPosts from './pages/AllPosts';
 import MyFeed from './pages/MyFeed';
+import UserSwitcher from './components/UserSwitcher';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'; 
 
@@ -105,6 +106,7 @@ function App() {
             </Routes>
 
             <ToastContainer />
+            {process.env.NODE_ENV === 'development' && <UserSwitcher currentUserId={state.user?._id} />}
         </div>
     );
 }

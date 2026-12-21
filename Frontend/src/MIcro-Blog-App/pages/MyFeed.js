@@ -58,7 +58,7 @@ export default function MyFeed() {
             });
             setPosts(prevPosts =>
                 prevPosts.map(post =>
-                    post._id === postId ? { ...post, likes: [...post.likes, profile.user._id] } : post
+                    post._id === postId ? { ...post, likes: [...post.likes, profile.user] } : post
                 )
             );
         } catch (err) {
@@ -74,7 +74,7 @@ export default function MyFeed() {
             });
             setPosts(prevPosts =>
                 prevPosts.map(post =>
-                    post._id === postId ? { ...post, likes: post.likes.filter(userId => userId !== profile.user._id) } : post
+                    post._id === postId ? { ...post, likes: post.likes.filter(userId => userId !== profile.user) } : post
                 )
             );
         } catch (err) {
@@ -134,7 +134,7 @@ export default function MyFeed() {
                         </p>
                         <p className="card-text">
                             Likes: {post.likes?.length || 0}
-                            {post.likes?.includes(profile.user?._id) ? (
+                            {post.likes?.includes(profile.user) ? (
                                 <button className="btn btn-outline-danger btn-sm ml-2" onClick={() => handleDisLike(post._id)}>
                                     Unlike
                                 </button>
@@ -152,7 +152,7 @@ export default function MyFeed() {
                                 <div key={comment._id} className="mb-2">
                                     <p className="mb-1">
                                         {comment.body}
-                                        {comment.user === state.user._id && (
+                                        {comment.user === state.user?._id && (
                                             <button className="btn btn-link btn-sm" onClick={() => handleDeleteComment(post._id, comment._id)}>
                                                 Delete
                                             </button>

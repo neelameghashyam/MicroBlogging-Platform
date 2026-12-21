@@ -51,7 +51,7 @@ export default function AllPosts() {
             });
             setPosts(prevPosts =>
                 prevPosts.map(post =>
-                    post._id === postId ? { ...post, likes: [...post.likes, profile.user._id] } : post
+                    post._id === postId ? { ...post, likes: [...post.likes, profile.user] } : post
                 )
             );
         } catch (err) {
@@ -68,7 +68,7 @@ export default function AllPosts() {
             });
             setPosts(prevPosts =>
                 prevPosts.map(post =>
-                    post._id === postId ? { ...post, likes: post.likes.filter(userId => userId !== profile.user._id) } : post
+                    post._id === postId ? { ...post, likes: post.likes.filter(userId => userId !== profile.user) } : post
                 )
             );
         } catch (err) {
@@ -132,7 +132,7 @@ export default function AllPosts() {
                                 <p className="card-text"><strong>Keywords:</strong> {post.keywords}</p>
                                 <p>
                                     <strong>Likes:</strong> {post.likes?.length || 0}
-                                    {profile.user && post.likes?.includes(profile.user._id) ? (
+                                    {profile.user && post.likes?.includes(profile.user) ? (
                                         <button className="btn btn-danger ms-2" onClick={() => handleDisLike(post._id)}>Unlike</button>
                                     ) : (
                                         <button className="btn btn-primary ms-2" onClick={() => handleLike(post._id)}>Like</button>
@@ -143,7 +143,7 @@ export default function AllPosts() {
                                     comment && comment.body ? (
                                         <div key={comment._id} className="mb-2">
                                             <p className="mb-1">{comment.body}</p>
-                                            {comment.user === state.user._id && (
+                                            {comment.user === state.user?._id && (
                                                 <button className="btn btn-danger btn-sm" onClick={() => handleDeleteComment(post._id, comment._id)}>Delete</button>
                                             )}
                                         </div>
