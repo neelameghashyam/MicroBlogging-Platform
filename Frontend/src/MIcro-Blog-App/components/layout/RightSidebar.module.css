@@ -1,0 +1,81 @@
+.aside {
+  position: sticky;
+  top: var(--space-8);
+  display: grid;
+  flex-shrink: 0;
+  align-self: flex-start;
+  gap: var(--space-4);
+  width: var(--aside-width);
+}
+
+.card {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.card h2 {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.card p {
+  color: var(--color-text-secondary);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius-control);
+}
+
+.person strong {
+  font-weight: 600;
+}
+
+.counts {
+  display: flex;
+  gap: var(--space-6);
+}
+
+.counts div {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-1);
+}
+
+.counts dt {
+  color: var(--color-text-secondary);
+}
+
+.counts dd {
+  font-weight: 600;
+}
+
+.suggestions {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.suggestions strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

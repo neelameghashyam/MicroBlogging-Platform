@@ -1,0 +1,41 @@
+.prompt,
+.composer {
+  width: 100%;
+  margin-bottom: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  font-size: 0.9375rem;
+  color: var(--color-text-secondary);
+  text-align: left;
+  cursor: text;
+  transition: border-color var(--transition);
+}
+
+.prompt:hover {
+  border-color: #cbd5e1;
+}
+
+.composer {
+  padding: var(--space-5);
+}
+
+.author {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.author strong {
+  font-weight: 600;
+}

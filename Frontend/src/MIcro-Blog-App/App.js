@@ -1,113 +1,60 @@
-import { Routes, Route, Link } from 'react-router-dom';
-import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
+import '@fontsource-variable/inter';
+import './styles/tokens.css';
+import './styles/base.css';
 import { useContext } from 'react';
-import PrivateRoute from './components/PrivateRoute';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
 import AuthContext from './context/AuthContext';
-import Register from './pages/Register';
-import Login from './pages/Login';
-import Profile from './pages/Profile';
-import ResetPassword from './pages/ResetPassword';
-import ProfileCreation from './pages/ProfileCreation';
-import PostCreation from './pages/PostCreation';
-import Dashboard from './pages/Dashboard';
-import ListUsers from './pages/ListUsers';
-import Forbidden from './pages/Forbidden';
 import AuthorizRoute from './components/AuthorizeRoute';
-import '../App.css'; // Import the CSS file
-import AllProfiles from './pages/AllProfiles';
-import AllPosts from './pages/AllPosts';
-import MyFeed from './pages/MyFeed';
+import PrivateRoute from './components/PrivateRoute';
 import UserSwitcher from './components/UserSwitcher';
-import 'bootstrap/dist/css/bootstrap.min.css';
-import 'bootstrap/dist/js/bootstrap.bundle.min.js'; 
+import AppLayout from './components/layout/AppLayout';
+import AllPosts from './pages/AllPosts';
+import AllProfiles from './pages/AllProfiles';
+import Dashboard from './pages/Dashboard';
+import Forbidden from './pages/Forbidden';
+import ListUsers from './pages/ListUsers';
+import Login from './pages/Login';
+import MyFeed from './pages/MyFeed';
+import PostCreation from './pages/PostCreation';
+import Profile from './pages/Profile';
+import ProfileCreation from './pages/ProfileCreation';
+import Register from './pages/Register';
+import ResetPassword from './pages/ResetPassword';
 
 function App() {
-    const { state, handleLogout } = useContext(AuthContext);
+    const { state } = useContext(AuthContext);
 
     return (
-        <div className="app-container">
-            <h2>User Mini Blog App</h2>
-            <div className="nav-container">
-                <ul>
-                    {state.isLoggedIn ? (
-                        <>
-                            <li><Link to="/profile">Profile</Link></li>
-                            <li><Link to="/post-creation">Post Creation</Link></li>
-                            {(state.user.role === 'admin' || state.user.role === 'moderator') && 
-                                <li><Link to="/listUsers">List Users</Link></li>}
-                            <li><Link to="/allProfiles">All Profiles</Link></li>
-                            <li><Link to="/allPosts">All Posts</Link></li>
-                            <li><Link to="/my-feed">My Feed</Link></li>
-                            <li><Link to="/dashboard">Dashboard</Link></li>
-                            <li><Link to="/resetPassword">Reset Password</Link></li>
-                            <li><button onClick={handleLogout}>Logout</button></li>
-                        </>
-                    ) : (
-                        <>
-                            <li><Link to="/register">Register</Link></li>
-                            <li><Link to="/login">Login</Link></li>
-                        </>
-                    )}
-                </ul>
-            </div>
-
+        <>
             <Routes>
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />
-                <Route path="/profile-creation" element={
-                    <PrivateRoute>
-                        <ProfileCreation />
-                    </PrivateRoute>
-                } />
-                <Route path="/post-creation" element={
-                    <PrivateRoute>
-                        <PostCreation />
-                    </PrivateRoute>
-                } />
-                <Route path="/dashboard" element={
-                    <PrivateRoute>
-                        <Dashboard />
-                    </PrivateRoute>
-                } />
-                <Route path="/profile" element={
-                    <PrivateRoute>
-                        <Profile />
-                    </PrivateRoute>
-                } />
-                <Route path="/resetPassword" element={
-                    <PrivateRoute>
-                        <ResetPassword />
-                    </PrivateRoute>
-                } />
-                <Route path='/listUsers' element={
-                    <PrivateRoute>
+                <Route path="/forbidden" element={<Forbidden />} />
+
+                <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
+                    <Route path="/my-feed" element={<MyFeed />} />
+                    <Route path="/allPosts" element={<AllPosts />} />
+                    <Route path="/allProfiles" element={<AllProfiles />} />
+                    <Route path="/profile" element={<Profile />} />
+                    <Route path="/profile-creation" element={<ProfileCreation />} />
+                    <Route path="/post-creation" element={<PostCreation />} />
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/resetPassword" element={<ResetPassword />} />
+                    <Route path="/listUsers" element={
                         <AuthorizRoute permittedRoles={['admin', 'moderator']}>
                             <ListUsers />
                         </AuthorizRoute>
-                    </PrivateRoute>
-                } />
-                <Route path='/allProfiles' element={
-                    <PrivateRoute>
-                        <AllProfiles />
-                    </PrivateRoute>
-                } />
-                <Route path='/allPosts' element={
-                    <PrivateRoute>
-                        <AllPosts />
-                    </PrivateRoute>
-                } />
-                <Route path='/my-feed' element={
-                    <PrivateRoute>
-                        <MyFeed />
-                    </PrivateRoute>
-                } />
-                <Route path='/forbidden' element={<Forbidden />} />
+                    } />
+                </Route>
+
+                <Route path="*" element={<Navigate to="/my-feed" replace />} />
             </Routes>
 
-            <ToastContainer />
+            <ToastContainer position="top-center" autoClose={3000} hideProgressBar />
             {process.env.NODE_ENV === 'development' && <UserSwitcher currentUserId={state.user?._id} />}
-        </div>
+        </>
     );
 }
 

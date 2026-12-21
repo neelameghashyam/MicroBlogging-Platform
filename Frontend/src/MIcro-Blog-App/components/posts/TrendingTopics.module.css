@@ -1,0 +1,30 @@
+.topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.topics a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  background: var(--color-subtle);
+  border-radius: var(--radius-control);
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.topics a:hover,
+.topics a.active {
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.topics span {
+  font-size: var(--text-xs);
+  color: #475569;
+}

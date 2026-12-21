@@ -1,0 +1,28 @@
+.tabs {
+  display: flex;
+  gap: var(--space-5);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs button {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  margin-bottom: -1px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  transition: color var(--transition), border-color var(--transition);
+}
+
+.tabs button:hover {
+  color: var(--color-text);
+}
+
+.tabs button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}

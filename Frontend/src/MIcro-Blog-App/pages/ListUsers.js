@@ -1,70 +1,136 @@
-import { useEffect, useState, useContext } from "react";
-import axios from "../config/axios";
-import AuthContext from "../context/AuthContext";
-import 'bootstrap/dist/css/bootstrap.min.css'; // Importing Bootstrap
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { toast } from 'react-toastify';
+import { SearchX, Trash2 } from 'lucide-react';
+import AuthContext from '../context/AuthContext';
+import { usePeople } from '../context/PeopleContext';
+import Badge from '../components/ui/Badge';
+import Button from '../components/ui/Button';
+import ConfirmDialog from '../components/ui/ConfirmDialog';
+import EmptyState from '../components/ui/EmptyState';
+import ErrorState from '../components/ui/ErrorState';
+import LoadingSkeleton from '../components/ui/LoadingSkeleton';
+import PageHeader from '../components/ui/PageHeader';
+import SearchInput from '../components/ui/SearchInput';
+import UserAvatar from '../components/ui/UserAvatar';
+import { api, getErrorMessage } from '../utils/api';
+import { plural } from '../utils/format';
+import styles from './ListUsers.module.css';
+
+const ROLES = ['admin', 'moderator', 'user'];
+const ROLE_TONES = { admin: 'primary', moderator: 'info' };
 
 export default function ListUsers() {
-    const [users, setUsers] = useState([]);
     const { state } = useContext(AuthContext);
+    const { profileOf, reload: reloadPeople } = usePeople();
+    const [users, setUsers] = useState([]);
+    const [status, setStatus] = useState('loading');
+    const [search, setSearch] = useState('');
+    const [action, setAction] = useState(null); // { type: 'role' | 'remove', user, role }
+    const [busy, setBusy] = useState(false);
+    const isAdmin = state.user.role === 'admin';
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const response = await axios.get('/api/user/list', {
-                    headers: { 'Authorization': localStorage.getItem('token') }
-                });
-                setUsers(response.data);
-            } catch (err) {
-                console.log(err);
-            }
-        })();
+    const loadUsers = useCallback(async () => {
+        setStatus('loading');
+        try {
+            setUsers((await api.get('/api/user/list')).data);
+            setStatus('ready');
+        } catch (err) {
+            console.error('Error fetching users:', err);
+            setStatus('error');
+        }
     }, []);
 
-    const handleChangeRole = async (id, role) => {
+    useEffect(() => {
+        loadUsers();
+    }, [loadUsers]);
+
+    const handleConfirm = async () => {
+        const { type, user, role } = action;
+        setBusy(true);
         try {
-            const response = await axios.put(`/api/user/role/${id}`, { role: role }, {
-                headers: { 'Authorization': localStorage.getItem('token') }
-            });
-            const newArr = users.map(ele => {
-                if (ele._id === response.data._id) {
-                    return response.data;
-                } else {
-                    return ele;
-                }
-            });
-            setUsers(newArr);
+            if (type === 'role') {
+                const response = await api.put(`/api/user/role/${user._id}`, { role });
+                setUsers(list => list.map(u => (u._id === user._id ? response.data : u)));
+                toast.success(`${user.email} is now ${role}.`);
+            } else {
+                await api.delete(`/api/user/deleteUser/${user._id}`);
+                setUsers(list => list.filter(u => u._id !== user._id));
+                toast.success(`${user.email} was removed.`);
+                reloadPeople();
+            }
         } catch (err) {
-            console.log(err);
+            toast.error(getErrorMessage(err, 'Could not save the change.'));
         }
+        setBusy(false);
+        setAction(null);
     };
 
+    const term = search.trim().toLowerCase();
+    const results = users.filter(u => [u.email, u.role, profileOf(u._id)?.userName].some(text => text?.toLowerCase().includes(term)));
+
     return (
-        <div className="container mt-5">
-            <h2 className="text-center mb-4 text-primary">User List - {users.length}</h2>
-            <div className="list-group">
-                {users.map((user) => (
-                    <div className="list-group-item d-flex justify-content-between align-items-center" key={user._id}>
-                        <div>
-                            <strong>{user.email}</strong> - {user.role}
-                        </div>
-                        {state.user.role === 'admin' && state.user._id !== user._id && (
-                            <div>
-                                <select
-                                    className="form-select form-select-sm me-2"
-                                    value={user.role}
-                                    onChange={(e) => handleChangeRole(user._id, e.target.value)}
-                                >
-                                    <option value="">Select Role</option>
-                                    {['admin', 'moderator', 'user'].map((role, i) => (
-                                        <option value={role} key={i}>{role}</option>
-                                    ))}
-                                </select>
-                                <button className="btn btn-danger btn-sm">Remove</button>
-                            </div>
-                        )}
-                    </div>
-                ))}
-            </div>
-        </div>
+        <>
+            <PageHeader title="User Management"
+                description={isAdmin ? 'Change roles and remove accounts.' : 'View accounts and roles. Only admins can make changes.'} />
+            <SearchInput label="Search by name, email or role" value={search} onChange={setSearch} />
+            {status === 'loading' && <LoadingSkeleton lines={1} />}
+            {status === 'error' && <ErrorState title="Couldn't load users" message="Check your connection and try again." onRetry={loadUsers} />}
+            {status === 'ready' && results.length === 0 && <EmptyState icon={SearchX} title="No users found">Try a different name or email.</EmptyState>}
+            {status === 'ready' && results.length > 0 && (
+                <>
+                    <p className={styles.count}>{plural(results.length, 'user')}</p>
+                    <table className={styles.table}>
+                        <thead>
+                            <tr><th scope="col">User</th><th scope="col">Role</th>{isAdmin && <th scope="col"><span className="sr-only">Actions</span></th>}</tr>
+                        </thead>
+                        <tbody>
+                            {results.map(user => {
+                                const profile = profileOf(user._id);
+                                const isSelf = user._id === state.user._id;
+                                return (
+                                    <tr key={user._id}>
+                                        <td>
+                                            <div className={styles.user}>
+                                                <UserAvatar name={profile?.userName || user.email} file={profile?.file} size={36} />
+                                                <div>
+                                                    <strong>{profile?.userName || 'No profile yet'}{isSelf && ' (you)'}</strong>
+                                                    <span>{user.email}</span>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td className={styles.role}>
+                                            {isAdmin && !isSelf ? (
+                                                <select aria-label={`Role for ${user.email}`} value={user.role}
+                                                    onChange={e => setAction({ type: 'role', user, role: e.target.value })}>
+                                                    {ROLES.map(role => <option key={role} value={role}>{role}</option>)}
+                                                </select>
+                                            ) : <Badge tone={ROLE_TONES[user.role]}>{user.role}</Badge>}
+                                        </td>
+                                        {isAdmin && (
+                                            <td className={styles.actions}>
+                                                {!isSelf && (
+                                                    <Button variant="ghost" size="sm" icon={Trash2} aria-label={`Remove ${user.email}`}
+                                                        onClick={() => setAction({ type: 'remove', user })}>Remove</Button>
+                                                )}
+                                            </td>
+                                        )}
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </>
+            )}
+            {action?.type === 'role' && (
+                <ConfirmDialog title="Change role?" confirmLabel="Change role" variant="primary" busy={busy} onConfirm={handleConfirm} onCancel={() => setAction(null)}>
+                    {action.user.email} will change from {action.user.role} to {action.role}. It takes effect the next time they log in.
+                </ConfirmDialog>
+            )}
+            {action?.type === 'remove' && (
+                <ConfirmDialog title="Remove this account?" confirmLabel="Remove account" busy={busy} onConfirm={handleConfirm} onCancel={() => setAction(null)}>
+                    {action.user.email} will no longer be able to log in. This can't be undone. Their profile, posts and comments will stay visible.
+                </ConfirmDialog>
+            )}
+        </>
     );
 }
