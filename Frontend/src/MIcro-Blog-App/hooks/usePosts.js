@@ -1,15 +1,19 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import AuthContext from '../context/AuthContext';
-import { api, fetchUserPosts, getErrorMessage, getFieldErrors } from '../utils/api';
+import { api, getErrorMessage, getFieldErrors, PAGE_SIZE } from '../utils/api';
 
 // Loads posts with "load" and provides every action a post card needs.
 // Wrap "load" in useCallback: posts are fetched again when it changes.
-export default function usePosts(load) {
+// With { paged: true }, load(page) returns one page and loadMore() fetches the next.
+export default function usePosts(load, { paged = false } = {}) {
     const { state } = useContext(AuthContext);
     const userId = state.user._id;
     const [posts, setPosts] = useState([]);
     const [status, setStatus] = useState('loading');
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const latestRequest = useRef(0);
     const liking = useRef(new Set());
 
@@ -17,19 +21,38 @@ export default function usePosts(load) {
         const request = ++latestRequest.current;
         setStatus(current => (current === 'ready' ? current : 'loading'));
         try {
-            const data = await load();
+            const data = await load(1);
             if (request !== latestRequest.current) return;
             setPosts(data);
+            setPage(1);
+            setHasMore(paged && data.length === PAGE_SIZE);
             setStatus('ready');
         } catch (err) {
             console.error('Error fetching posts:', err);
             if (request === latestRequest.current) setStatus('error');
         }
-    }, [load]);
+    }, [load, paged]);
 
     useEffect(() => {
         reload();
     }, [reload]);
+
+    const loadMore = async () => {
+        const request = latestRequest.current;
+        setLoadingMore(true);
+        try {
+            const data = await load(page + 1);
+            if (request !== latestRequest.current) return;
+            // Posts may shift between pages when new ones arrive, so skip any already shown
+            setPosts(list => [...list, ...data.filter(p => !list.some(q => q._id === p._id))]);
+            setPage(page + 1);
+            setHasMore(data.length === PAGE_SIZE);
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Could not load more posts.'));
+        } finally {
+            setLoadingMore(false);
+        }
+    };
 
     const updatePost = (id, change) => setPosts(list => list.map(p => (p._id === id ? { ...p, ...change(p) } : p)));
 
@@ -50,20 +73,14 @@ export default function usePosts(load) {
 
     const addComment = async (post, body) => {
         try {
-            await api.put(`/api/post/comments/${post._id}`, { body });
+            // The API answers with the updated post, including the new comment
+            const response = await api.put(`/api/post/comments/${post._id}`, { body });
+            updatePost(post._id, () => ({ comments: response.data.comments }));
+            return true;
         } catch (err) {
             toast.error(getErrorMessage(err, 'Could not add your comment.'));
             return false;
         }
-        try {
-            // The API doesn't return the new comment, so read it back from the author's posts
-            const fresh = (await fetchUserPosts(post.user)).find(p => p._id === post._id);
-            if (fresh) updatePost(post._id, () => fresh);
-        } catch (err) {
-            console.error('Error refreshing comments:', err);
-            toast.info('Comment added. Refresh the page to see it.');
-        }
-        return true;
     };
 
     const deleteComment = async (post, commentId) => {
@@ -100,5 +117,5 @@ export default function usePosts(load) {
         }
     };
 
-    return { posts, status, reload, actions: { toggleLike, addComment, deleteComment, editPost, deletePost } };
+    return { posts, status, reload, hasMore, loadMore: paged ? loadMore : undefined, loadingMore, actions: { toggleLike, addComment, deleteComment, editPost, deletePost } };
 }
