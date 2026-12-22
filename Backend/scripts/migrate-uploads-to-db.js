@@ -11,7 +11,9 @@ import { fileURLToPath } from "url";
 import mongoose from "mongoose";
 import { saveMedia } from "../app/services/media.js";
 
-const DB_URL = "mongodb://localhost:27017/Micr-Blog-App";
+import env from "../config/env.js";
+
+const DB_URL = env.mongoUrl;
 const uploadsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "uploads");
 const dryRun = process.argv.includes("--dry");
 

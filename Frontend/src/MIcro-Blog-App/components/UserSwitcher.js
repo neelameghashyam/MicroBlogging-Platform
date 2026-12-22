@@ -35,7 +35,7 @@ export default function UserSwitcher({ currentUserId }) {
             setUsers(response.data);
         } catch (err) {
             setError(err.response?.status === 404
-                ? 'Switcher is off. Set ENABLE_DEV_SWITCHER=true in Backend/.env and restart the backend.'
+                ? 'Switcher is off. Set NODE_ENV=development and ENABLE_DEV_SWITCHER=true in Backend/.env and restart the backend.'
                 : err.response?.data?.error || 'Could not reach the backend.');
         }
     }, []);
@@ -51,8 +51,7 @@ export default function UserSwitcher({ currentUserId }) {
     const switchTo = async (user) => {
         setError('');
         try {
-            const response = await axios.post(`/api/dev/login/${user._id}`);
-            localStorage.setItem('token', response.data.token);
+            await axios.post(`/api/dev/login/${user._id}`);
             const recent = [user._id, ...readRecent().filter(id => id !== user._id)].slice(0, PAGE_SIZE);
             localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
             // Full reload so no page keeps the previous user's data

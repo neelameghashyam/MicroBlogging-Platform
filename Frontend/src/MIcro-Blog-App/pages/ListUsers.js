@@ -123,12 +123,12 @@ export default function ListUsers() {
             )}
             {action?.type === 'role' && (
                 <ConfirmDialog title="Change role?" confirmLabel="Change role" variant="primary" busy={busy} onConfirm={handleConfirm} onCancel={() => setAction(null)}>
-                    {action.user.email} will change from {action.user.role} to {action.role}. It takes effect the next time they log in.
+                    {action.user.email} will change from {action.user.role} to {action.role}. It takes effect right away.
                 </ConfirmDialog>
             )}
             {action?.type === 'remove' && (
                 <ConfirmDialog title="Remove this account?" confirmLabel="Remove account" busy={busy} onConfirm={handleConfirm} onCancel={() => setAction(null)}>
-                    {action.user.email} will no longer be able to log in. This can't be undone. Their profile, posts and comments will stay visible.
+                    {action.user.email} will no longer be able to log in, and their profile, posts, comments and likes will be deleted. This can't be undone.
                 </ConfirmDialog>
             )}
         </>

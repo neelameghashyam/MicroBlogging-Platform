@@ -1,6 +1,7 @@
 import Profile from "../models/profile-model.js";
 import { validationResult } from "express-validator";
 import { saveMedia, removeMedia, MediaError } from "../services/media.js";
+import { serverError } from "../utils/http.js";
 
 const profileCntrl = {};
 
@@ -14,7 +15,7 @@ profileCntrl.create = async (req, res) => {
   const { userName, bio } = req.body;
   let file;
   try {
-    const pro_exist = await Profile.findOne({ user: req.userID });
+    const pro_exist = await Profile.exists({ user: req.userID });
     if (pro_exist) {
       return res.status(400).json({ error: "User has already created a profile" });
     }
@@ -28,11 +29,12 @@ profileCntrl.create = async (req, res) => {
   } catch (err) {
     if (err instanceof MediaError) return res.status(400).json({ error: err.message });
     await removeMedia(file);
-    res.status(500).json({ error: err.message });
+    if (err.code === 11000) return res.status(400).json({ error: "User has already created a profile" });
+    serverError(res, err);
   }
 };
 
-// Edit Profile
+// Edit Profile (always the logged-in user's own profile)
 profileCntrl.edit = async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) {
@@ -55,9 +57,9 @@ profileCntrl.edit = async (req, res) => {
       profile.file = file;
     }
 
-    // Update other fields conditionally
-    profile.userName = body.userName || profile.userName;
-    profile.bio = body.bio || profile.bio;
+    if (body.userName !== undefined) profile.userName = body.userName;
+    // An empty bio clears it
+    if (body.bio !== undefined) profile.bio = body.bio;
 
     await profile.save();
     if (file) await removeMedia(oldFile);
@@ -65,73 +67,76 @@ profileCntrl.edit = async (req, res) => {
   } catch (err) {
     if (err instanceof MediaError) return res.status(400).json({ error: err.message });
     await removeMedia(file);
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 };
 
 // Get User Profile
 profileCntrl.getUser = async (req, res) => {
-  const { id } = req.params;
   try {
-    const user = await Profile.findOne({ user: id });
-    if (user) {
-      res.status(200).json(user);
-    } else {
-      res.status(404).json({ error: "Profile not found" });
-    }
+    const profile = await Profile.findOne({ user: req.params.id });
+    if (!profile) return res.status(404).json({ error: "Profile not found" });
+    res.status(200).json(profile);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 };
 
-// Follow User
+// Checks both profiles exist. Answers and returns false when one is missing.
+const bothProfiles = async (req, res) => {
+  const { id } = req.params;
+  if (id === req.userID) {
+    res.status(400).json({ error: "You can't follow yourself" });
+    return false;
+  }
+  const [target, mine] = await Promise.all([Profile.exists({ user: id }), Profile.exists({ user: req.userID })]);
+  if (!target) {
+    res.status(404).json({ error: "This person has no profile yet" });
+    return false;
+  }
+  if (!mine) {
+    res.status(400).json({ error: "Create your profile before following people" });
+    return false;
+  }
+  return true;
+};
+
+// Follow and unfollow always answer, and are safe to repeat ($addToSet / $pull)
 profileCntrl.follow = async (req, res) => {
   const { id } = req.params;
-  if (id !== req.userID) {
-    try {
-      const userToFollow = await Profile.findOne({ user: id });
-      const currentUser = await Profile.findOne({ user: req.userID });
-      if (!userToFollow.followers.includes(req.userID)) {
-        await userToFollow.updateOne({ $push: { followers: req.userID } });
-        await currentUser.updateOne({ $push: { following: id } });
-        res.status(200).json("Followed successfully");
-      }
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  } else {
-    res.status(400).json("You can't follow yourself");
+  try {
+    if (!(await bothProfiles(req, res))) return;
+    await Promise.all([
+      Profile.updateOne({ user: id }, { $addToSet: { followers: req.userID } }),
+      Profile.updateOne({ user: req.userID }, { $addToSet: { following: id } }),
+    ]);
+    res.status(200).json("Followed successfully");
+  } catch (err) {
+    serverError(res, err);
   }
 };
 
-// Unfollow User
 profileCntrl.unfollow = async (req, res) => {
   const { id } = req.params;
-  if (id !== req.userID) {
-    try {
-      const userToUnfollow = await Profile.findOne({ user: id });
-      const currentUser = await Profile.findOne({ user: req.userID });
-      if (userToUnfollow.followers.includes(req.userID)) {
-        await userToUnfollow.updateOne({ $pull: { followers: req.userID } });
-        await currentUser.updateOne({ $pull: { following: id } });
-        res.status(200).json("Unfollowed successfully");
-      }
-    } catch (err) {
-      res.status(500).json({ error: err.message });
-    }
-  } else {
-    res.status(400).json("You can't unfollow yourself");
+  try {
+    if (!(await bothProfiles(req, res))) return;
+    await Promise.all([
+      Profile.updateOne({ user: id }, { $pull: { followers: req.userID } }),
+      Profile.updateOne({ user: req.userID }, { $pull: { following: id } }),
+    ]);
+    res.status(200).json("Unfollowed successfully");
+  } catch (err) {
+    serverError(res, err);
   }
 };
 
 // Get All Profiles Except Current User
 profileCntrl.Allprofiles = async (req, res) => {
   try {
-    const profiles = await Profile.find();
-    const mainProfiles = profiles.filter((e) => e.user.toString() !== req.userID);
-    res.status(200).json(mainProfiles);
+    const profiles = await Profile.find({ user: { $ne: req.userID } }).sort({ createdAt: 1 });
+    res.status(200).json(profiles);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    serverError(res, err);
   }
 };
 

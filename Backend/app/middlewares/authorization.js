@@ -1,11 +1,6 @@
-const authorization=(premittedRoles)=>{
- return(req,res,next)=>{
-    if(premittedRoles.includes(req.role)){
-         next()
-    }else{
-        return res.status(403).json({errors:"you dont have access"})
-    }
- }
-}
+const authorization = (permittedRoles) => (req, res, next) => {
+  if (permittedRoles.includes(req.role)) return next();
+  return res.status(403).json({ error: "You don't have access to this." });
+};
 
-export default authorization
+export default authorization;
