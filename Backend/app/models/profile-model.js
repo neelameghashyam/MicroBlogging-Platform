@@ -1,11 +1,12 @@
 import { model, Schema } from "mongoose";
 
 const profileSchema = new Schema({
-  user: { type: Schema.Types.ObjectId, ref: 'User', required: true },
+  user: { type: Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
   userName: { type: String, required: true },
   bio: String,
-  followers: Array,
-  following: Array,
+  // User ids as strings
+  followers: { type: [String], default: [] },
+  following: { type: [String], default: [] },
   file: String
 }, { timestamps: true });
 

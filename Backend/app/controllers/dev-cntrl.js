@@ -1,7 +1,9 @@
-import jwt from "jsonwebtoken";
+import mongoose from "mongoose";
 import User from "../models/user-model.js";
 import Profile from "../models/profile-model.js";
 import Post from "../models/post-model.js";
+import { setAuthCookie } from "../middlewares/authentication.js";
+import { serverError } from "../utils/http.js";
 
 const devCntrl = {};
 
@@ -25,23 +27,22 @@ devCntrl.users = async (req, res) => {
       }))
     );
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ error: "something went wrong" });
+    serverError(res, err);
   }
 };
 
 // Log in as any user without a password
 devCntrl.loginAs = async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: "Invalid id" });
     const user = await User.findById(req.params.id);
     if (!user) {
       return res.status(404).json({ error: "User not found" });
     }
-    const token = jwt.sign({ userID: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "3d" });
-    res.json({ token });
+    setAuthCookie(res, user);
+    res.json({ message: "Logged in" });
   } catch (err) {
-    console.log(err);
-    res.status(500).json({ error: "something went wrong" });
+    serverError(res, err);
   }
 };
 
