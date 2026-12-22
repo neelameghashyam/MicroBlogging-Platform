@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePeople } from '../../context/PeopleContext';
-import { fetchAllPosts } from '../../utils/api';
-import { countTopics } from '../../utils/format';
+import { fetchTopics } from '../../utils/api';
 import TrendingTopics from '../posts/TrendingTopics';
 import FollowButton from '../people/FollowButton';
 import Button from '../ui/Button';
@@ -16,8 +15,8 @@ export default function RightSidebar() {
     const [suggestions, setSuggestions] = useState([]);
 
     useEffect(() => {
-        fetchAllPosts()
-            .then(posts => setTopics(countTopics(posts).slice(0, 6)))
+        fetchTopics(6)
+            .then(setTopics)
             .catch(err => console.error('Error loading topics:', err));
     }, []);
 

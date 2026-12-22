@@ -19,13 +19,6 @@ export const parseKeywords = (keywords) => [
     ...new Set((keywords || '').split(',').map(k => k.trim().replace(/^#+/, '').toLowerCase()).filter(Boolean)),
 ];
 
-export const countTopics = (posts) => {
-    const counts = new Map();
-    posts.forEach(post => parseKeywords(post.keywords).forEach(k => counts.set(k, (counts.get(k) || 0) + 1)));
-    return [...counts].map(([name, count]) => ({ name, count }))
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-};
-
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 export const newestFirst = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);
