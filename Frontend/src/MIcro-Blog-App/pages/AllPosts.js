@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SearchX, X } from 'lucide-react';
-import { usePeople } from '../context/PeopleContext';
 import useMediaQuery from '../hooks/useMediaQuery';
 import usePosts from '../hooks/usePosts';
 import PostList from '../components/posts/PostList';
@@ -11,30 +10,40 @@ import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import SearchInput from '../components/ui/SearchInput';
 import Tabs from '../components/ui/Tabs';
-import { fetchAllPosts } from '../utils/api';
-import { countTopics, newestFirst, parseKeywords } from '../utils/format';
+import { fetchPostsPage, fetchTopics } from '../utils/api';
 import styles from './AllPosts.module.css';
 
 const SORTS = [{ value: 'recent', label: 'Recent' }, { value: 'popular', label: 'Popular' }];
-const engagement = (post) => post.likes.length + post.comments.length;
 
+// Waits until typing pauses before searching
+const useDebounced = (value, delay = 300) => {
+    const [debounced, setDebounced] = useState(value);
+    useEffect(() => {
+        const id = setTimeout(() => setDebounced(value), delay);
+        return () => clearTimeout(id);
+    }, [value, delay]);
+    return debounced;
+};
+
+// Search, topic and sorting run on the server, one page at a time
 export default function AllPosts() {
-    const { nameOf } = usePeople();
     const navigate = useNavigate();
     const [params] = useSearchParams();
     const topic = params.get('topic');
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState('recent');
+    const [topics, setTopics] = useState([]);
     // On desktop the right sidebar already lists topics
     const showTopics = !useMediaQuery('(min-width: 1200px)');
-    const { posts, ...list } = usePosts(useCallback(fetchAllPosts, []));
+    const term = useDebounced(search.trim());
 
-    const topics = useMemo(() => countTopics(posts).slice(0, 8), [posts]);
-    const term = search.trim().toLowerCase();
-    const results = posts
-        .filter(post => !topic || parseKeywords(post.keywords).includes(topic))
-        .filter(post => [post.title, post.body, post.keywords, nameOf(post.user)].some(text => text?.toLowerCase().includes(term)))
-        .sort((a, b) => (sort === 'popular' ? engagement(b) - engagement(a) : 0) || newestFirst(a, b));
+    useEffect(() => {
+        if (!showTopics) return;
+        fetchTopics(8).then(setTopics).catch(err => console.error('Error loading topics:', err));
+    }, [showTopics]);
+
+    const load = useCallback((page) => fetchPostsPage(page, { q: term, topic, sort }), [term, topic, sort]);
+    const list = usePosts(load, { paged: true });
 
     const clearFilters = () => {
         setSearch('');
@@ -53,7 +62,7 @@ export default function AllPosts() {
                     <Button variant="ghost" size="sm" icon={X} onClick={() => navigate('/allPosts')}>Clear</Button>
                 </p>
             )}
-            <PostList key={`${topic}|${term}|${sort}`} posts={results} {...list} empty={
+            <PostList {...list} empty={
                 term || topic ? (
                     <EmptyState icon={SearchX} title="No matching posts" action={<Button variant="secondary" onClick={clearFilters}>Clear filters</Button>}>
                         Try a different word or topic.

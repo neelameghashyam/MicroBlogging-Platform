@@ -11,14 +11,13 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PageHeader from '../components/ui/PageHeader';
-import { fetchPostsByUsers } from '../utils/api';
-import { newestFirst } from '../utils/format';
+import { fetchFeedPage } from '../utils/api';
 
 function Feed({ following }) {
     // A string, so posts are only fetched again when the people followed really change
     const ids = following.join(',');
-    const load = useCallback(async () => (await fetchPostsByUsers(ids ? ids.split(',') : [])).sort(newestFirst), [ids]);
-    const feed = usePosts(load);
+    const load = useCallback(async (page) => (ids ? fetchFeedPage(page) : []), [ids]);
+    const feed = usePosts(load, { paged: true });
 
     return (
         <PostList {...feed} empty={
