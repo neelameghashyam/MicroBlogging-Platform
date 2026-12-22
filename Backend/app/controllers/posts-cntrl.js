@@ -1,5 +1,8 @@
 import Post from "../models/post-model.js";
 import { validationResult } from "express-validator";
+import { saveMedia, removeMedia, MediaError } from "../services/media.js";
+
+const POST_MEDIA = ["image", "video"];
 
 const postCntrl = {};
 
@@ -11,18 +14,21 @@ postCntrl.create = async (req, res) => {
     }
 
     const { title, body, keywords } = req.body;
+    let file;
     try {
         const post = new Post({ title, body, keywords, user: req.userID });
 
-        // Handling file upload
-        const file = req.file ? `/uploads/${req.file.filename}` : undefined;
-        if (file) {
-            post.file = file; // assign the uploaded file path to the post object
+        // The attached picture or video is stored in the database
+        if (req.file) {
+            file = await saveMedia(req.file, { owner: req.userID, kinds: POST_MEDIA });
+            post.file = file;
         }
 
         await post.save();
         res.status(201).json(post);
     } catch (err) {
+        if (err instanceof MediaError) return res.status(400).json({ error: err.message });
+        await removeMedia(file);
         res.status(500).json({ error: err.message });
     }
 };
@@ -36,6 +42,7 @@ postCntrl.edit = async (req, res) => {
 
     const { id } = req.params;
 
+    let file;
     try {
         let post;
 
@@ -58,15 +65,19 @@ postCntrl.edit = async (req, res) => {
         post.body = body.body || post.body;
         post.keywords = body.keywords ?? post.keywords;
 
-        // Handling file upload if exists
-        const file = req.file ? `/uploads/${req.file.filename}` : undefined;
-        if (file) {
+        // A new picture or video replaces the old one, which is then deleted
+        const oldFile = post.file;
+        if (req.file) {
+            file = await saveMedia(req.file, { owner: req.userID, kinds: POST_MEDIA });
             post.file = file;
         }
 
         await post.save();
+        if (file) await removeMedia(oldFile);
         res.status(200).json(post);
     } catch (err) {
+        if (err instanceof MediaError) return res.status(400).json({ error: err.message });
+        await removeMedia(file);
         res.status(500).json({ error: err.message });
     }
 };
@@ -87,6 +98,7 @@ postCntrl.deletePost = async (req, res) => {
         if (!post) {
             return res.status(404).json({ error: "Post not found" });
         }
+        await removeMedia(post.file);
         res.json(post);
     } catch (err) {
         res.status(500).json({ error: err.message });
