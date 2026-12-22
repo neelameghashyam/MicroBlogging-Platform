@@ -1,5 +1,6 @@
 import Profile from "../models/profile-model.js";
 import { validationResult } from "express-validator";
+import { saveMedia, removeMedia, MediaError } from "../services/media.js";
 
 const profileCntrl = {};
 
@@ -10,20 +11,23 @@ profileCntrl.create = async (req, res) => {
     return res.status(400).json({ errors: errors.array() });
   }
 
-  const body = req.body;
-  const file = req.file ? `/uploads/${req.file.filename}` : undefined; // Corrected req.profilePic to req.file
-  if (file) body.file = file; // Attach profilePic to body if file exists
-
+  const { userName, bio } = req.body;
+  let file;
   try {
     const pro_exist = await Profile.findOne({ user: req.userID });
     if (pro_exist) {
       return res.status(400).json({ error: "User has already created a profile" });
     }
 
-    const profile = new Profile({ ...body, user: req.userID });
+    // The profile picture is stored in the database
+    if (req.file) file = await saveMedia(req.file, { owner: req.userID });
+
+    const profile = new Profile({ userName, bio, file, user: req.userID });
     await profile.save();
     res.status(201).json(profile);
   } catch (err) {
+    if (err instanceof MediaError) return res.status(400).json({ error: err.message });
+    await removeMedia(file);
     res.status(500).json({ error: err.message });
   }
 };
@@ -37,21 +41,30 @@ profileCntrl.edit = async (req, res) => {
 
   const userID = req.userID;
   const body = req.body;
+  let file;
   try {
     const profile = await Profile.findOne({ user: userID });
     if (!profile) {
       return res.status(404).json({ error: "Profile not found" });
     }
-    const file = req.file ? `/uploads/${req.file.filename}` : undefined; 
-    if (file) profile.file = file; 
+
+    // A new picture replaces the old one, which is then deleted
+    const oldFile = profile.file;
+    if (req.file) {
+      file = await saveMedia(req.file, { owner: userID });
+      profile.file = file;
+    }
 
     // Update other fields conditionally
     profile.userName = body.userName || profile.userName;
     profile.bio = body.bio || profile.bio;
 
     await profile.save();
+    if (file) await removeMedia(oldFile);
     res.status(200).json(profile);
   } catch (err) {
+    if (err instanceof MediaError) return res.status(400).json({ error: err.message });
+    await removeMedia(file);
     res.status(500).json({ error: err.message });
   }
 };
