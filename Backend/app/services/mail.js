@@ -6,13 +6,16 @@ export const outbox = [];
 
 let transport;
 
+// In production there has to be a mail server: links in emails must never end up in the logs
+export const canSendMail = () => env.nodeEnv !== "production" || Boolean(env.smtpUrl && env.mailFrom);
+
 const deliver = async (message) => {
   if (env.nodeEnv === "test") {
     outbox.push(message);
     return;
   }
+  if (!canSendMail()) throw new Error("SMTP_URL and MAIL_FROM are not set");
   if (!env.smtpUrl) {
-    // Only possible outside production: config/env.js refuses to start there without SMTP_URL
     console.log(`\n--- Email to ${message.to} (SMTP_URL is not set, so it is only shown here) ---\n${message.text}\n---\n`);
     return;
   }
@@ -37,5 +40,19 @@ export const sendAlreadyRegistered = (email) =>
   send({
     to: email,
     subject: "You already have a MicroBlog account",
-    text: `Someone tried to sign up for MicroBlog with this address, but it already has an account.\n\nIf it was you, log in here:\n${env.appUrl}/login\n\nIf it wasn't, you can ignore this email.`,
+    text: `Someone tried to sign up for MicroBlog with this address, but it already has an account.\n\nIf it was you, log in here:\n${env.appUrl}/login\n\nForgot your password? Choose a new one here:\n${env.appUrl}/forgot-password\n\nIf it wasn't, you can ignore this email.`,
+  });
+
+export const sendPasswordReset = (email, token) =>
+  send({
+    to: email,
+    subject: "Choose a new MicroBlog password",
+    text: `Someone asked to reset the password of your MicroBlog account.\n\nOpen this link within 1 hour to choose a new one:\n${env.appUrl}/new-password#${token}\n\nIf it wasn't you, ignore this email. Your password stays the same.`,
+  });
+
+export const sendPasswordChanged = (email) =>
+  send({
+    to: email,
+    subject: "Your MicroBlog password was changed",
+    text: `The password of your MicroBlog account was just changed using a link we emailed to you.\n\nIf it wasn't you, somebody else may be able to read your email. Secure your email account first, then choose a new password here:\n${env.appUrl}/forgot-password`,
   });

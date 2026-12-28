@@ -6,9 +6,10 @@ import Profile from "../models/profile-model.js";
 import Post from "../models/post-model.js";
 import Bookmark from "../models/bookmark-model.js";
 import PendingUser from "../models/pending-user-model.js";
+import PasswordReset from "../models/password-reset-model.js";
 import env from "../../config/env.js";
 import { AUTH_COOKIE, clearAuthCookie, findSession, setAuthCookie } from "../middlewares/authentication.js";
-import { sendAlreadyRegistered, sendVerification } from "../services/mail.js";
+import { canSendMail, sendAlreadyRegistered, sendPasswordChanged, sendPasswordReset, sendVerification } from "../services/mail.js";
 import { removeMedia } from "../services/media.js";
 import { paging, searchTerm, serverError } from "../utils/http.js";
 
@@ -20,6 +21,10 @@ const INVALID_LOGIN = "invalid email / password";
 const DUMMY_HASH = bcryptjs.hashSync("timing-equaliser-not-a-password", SALT_ROUNDS);
 
 const VERIFY_HOURS = 24;
+const RESET_HOURS = 1;
+
+const hoursFromNow = (hours) => new Date(Date.now() + hours * 60 * 60 * 1000);
+const newToken = () => crypto.randomBytes(32).toString("base64url");
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -57,12 +62,12 @@ userCtrl.register = async (req, res) => {
         if (taken) {
             sendAlreadyRegistered(email);
         } else {
-            const token = crypto.randomBytes(32).toString("base64url");
+            const token = newToken();
             await PendingUser.create({
                 email,
                 password: passwordHash,
                 tokenHash: hashToken(token), // like passwords, the token itself is never stored
-                expiresAt: new Date(Date.now() + VERIFY_HOURS * 60 * 60 * 1000),
+                expiresAt: hoursFromNow(VERIFY_HOURS),
             });
             sendVerification(email, token);
         }
@@ -159,8 +164,60 @@ userCtrl.resetPassword = async (req, res) => {
         // Ends every session, including this one: the user logs in again with the new password
         user.tokenVersion = (user.tokenVersion || 0) + 1;
         await user.save();
+        await PasswordReset.deleteMany({ user: user._id });
         clearAuthCookie(res);
         res.status(200).json({ message: "password reset sucessfully" });
+    } catch (err) {
+        serverError(res, err);
+    }
+};
+
+const emailResetLink = async (user) => {
+    const token = newToken();
+    await PasswordReset.create({ user: user._id, tokenHash: hashToken(token), expiresAt: hoursFromNow(RESET_HOURS) });
+    sendPasswordReset(user.email, token);
+};
+
+// Emails a link for choosing a new password
+userCtrl.forgotPassword = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+    if (!canSendMail()) {
+        return res.status(503).json({ error: "This site can't send emails, so passwords can't be reset here." });
+    }
+    try {
+        const user = await User.findOne({ email: req.body.email }).select("email").lean();
+        // Answered before the link is made: neither the answer nor its timing tells whether there is an account
+        res.status(202).json({ message: "If there is an account for this address, a link is on its way." });
+        if (user) emailResetLink(user).catch((err) => console.error("Could not create a reset link:", err.message));
+    } catch (err) {
+        serverError(res, err);
+    }
+};
+
+// Sets the new password from the emailed link and logs in. Logging in here also means that
+// somebody who guessed too often before resetting isn't still locked out of the login page.
+userCtrl.newPassword = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+    const { token, newPassword } = req.body;
+    try {
+        // Hashed first, so the link isn't used up if this fails. Deleting makes it work only once.
+        const password = await bcryptjs.hash(newPassword, SALT_ROUNDS);
+        const reset = await PasswordReset.findOneAndDelete({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() } });
+        // Raising tokenVersion ends every session that was open before
+        const user = reset && await User.findByIdAndUpdate(reset.user, { $set: { password }, $inc: { tokenVersion: 1 } }, { returnDocument: "after" });
+        if (!user) {
+            return res.status(400).json({ error: "This link has expired or was already used. Ask for a new one." });
+        }
+        await PasswordReset.deleteMany({ user: user._id });
+        sendPasswordChanged(user.email);
+        setAuthCookie(res, user);
+        res.json(user);
     } catch (err) {
         serverError(res, err);
     }
@@ -230,6 +287,7 @@ userCtrl.destroy = async (req, res) => {
         ]);
         await Promise.all([
             Post.deleteMany({ user: id }),
+            PasswordReset.deleteMany({ user: user._id }),
             Bookmark.deleteMany({ $or: [{ user: user._id }, { post: { $in: posts.map((p) => p._id) } }] }),
             Post.updateMany({}, { $pull: { comments: { user: user._id }, likes: user._id } }),
             Profile.updateMany({}, { $pull: { followers: id, following: id } }),

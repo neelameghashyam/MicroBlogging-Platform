@@ -33,7 +33,7 @@ const limiter = ({ error, ...options }) =>
   });
 
 // limits: numbers per window, so tests can lower them
-export const createRateLimits = ({ login = 10, auth = 100, register = 10, registerEmail = 3, api = 1000 } = {}) => ({
+export const createRateLimits = ({ login = 10, auth = 100, register = 10, registerEmail = 3, forgot = 10, forgotEmail = 3, api = 1000 } = {}) => ({
   // Failed logins per account and address. Successful logins don't count.
   loginFailures: limiter({
     windowMs: 15 * 60 * 1000,
@@ -52,6 +52,14 @@ export const createRateLimits = ({ login = 10, auth = 100, register = 10, regist
     limit: registerEmail,
     keyGenerator: (req) => String(req.body?.email || ""),
     error: "We already sent several emails to this address. Please check your inbox, or try again in an hour.",
+  }),
+  forgot: limiter({ windowMs: 60 * 60 * 1000, limit: forgot, error: "Too many requests for a reset link. Please try again later." }),
+  // Counts unknown addresses too, so the limit doesn't tell whether there is an account
+  forgotEmail: limiter({
+    windowMs: 60 * 60 * 1000,
+    limit: forgotEmail,
+    keyGenerator: (req) => String(req.body?.email || ""),
+    error: "A reset link was already requested several times for this address. Please check your inbox, or try again in an hour.",
   }),
   api: limiter({ windowMs: 15 * 60 * 1000, limit: api, error: "Too many requests. Please slow down." }),
 });

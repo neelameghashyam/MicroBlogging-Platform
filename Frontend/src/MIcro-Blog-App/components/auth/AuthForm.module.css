@@ -11,6 +11,12 @@
   border-radius: var(--radius-card);
 }
 
+.aside {
+  color: var(--color-primary);
+  justify-self: start;
+  font-size: var(--text-sm);
+}
+
 .message {
   padding: var(--space-3);
   color: var(--color-danger);

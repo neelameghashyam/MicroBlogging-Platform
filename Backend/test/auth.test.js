@@ -2,12 +2,13 @@ import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { useTestDb, makeApp, createUser, emailedToken, outbox, register, login, signUp, verify, PASSWORD } from "./helpers.js";
+import { useTestDb, makeApp, createUser, emailedToken, outbox, register, resetToken, login, signUp, verify, PASSWORD } from "./helpers.js";
 import env, { checkEnv } from "../config/env.js";
 import User from "../app/models/user-model.js";
 import Profile from "../app/models/profile-model.js";
 import Post from "../app/models/post-model.js";
 import PendingUser from "../app/models/pending-user-model.js";
+import PasswordReset from "../app/models/password-reset-model.js";
 
 await useTestDb("auth");
 const app = makeApp();
@@ -229,6 +230,99 @@ describe("password change", () => {
     assert.equal((await first.get("/api/user/account")).status, 401);
     assert.equal((await second.get("/api/user/account")).status, 401);
     await login(app, "changer@test.dev", "Newer@1234");
+  });
+});
+
+describe("forgotten password", () => {
+  const forgot = (target, email) => request(target).post("/api/user/forgot").send({ email });
+  const choose = (token, newPassword = "Newer@1234") => request(app).post("/api/user/new-password").send({ token, newPassword });
+
+  it("sets a new password from the emailed link, logs in and ends every older session", async () => {
+    const old = await signUp(app, "forgetful@test.dev");
+    const token = await resetToken(app, "forgetful@test.dev");
+    const done = await choose(token);
+    assert.equal(done.status, 200);
+    assert.equal(done.body.email, "forgetful@test.dev");
+    assert.equal(done.body.password, undefined);
+    const cookie = done.headers["set-cookie"].join(";");
+    assert.match(cookie, /token=.*HttpOnly/i);
+    assert.equal((await request(app).get("/api/user/account").set("Cookie", cookie.split(";")[0])).status, 200);
+
+    assert.equal((await old.get("/api/user/account")).status, 401);
+    await assert.rejects(login(app, "forgetful@test.dev"));
+    await login(app, "forgetful@test.dev", "Newer@1234");
+    assert.match(outbox.filter((m) => m.to === "forgetful@test.dev").at(-1).subject, /was changed/);
+  });
+
+  it("answers the same for an unknown address and sends nothing", async () => {
+    const known = await forgot(app, "USER@test.dev");
+    const unknown = await forgot(app, "nobody@test.dev");
+    assert.equal(known.status, 202);
+    assert.equal(unknown.status, 202);
+    assert.deepEqual(known.body, unknown.body);
+    await resetToken(app, "user@test.dev"); // by now an email to nobody@ would have been sent too
+    assert.equal(outbox.filter((m) => m.to === "nobody@test.dev").length, 0);
+  });
+
+  it("accepts a link once, and drops the other links of that account", async () => {
+    await createUser(app, "twice@test.dev");
+    const first = await resetToken(app, "twice@test.dev");
+    const second = await resetToken(app, "twice@test.dev");
+    const codes = (await Promise.all([choose(second), choose(second)])).map((r) => r.status).sort();
+    assert.deepEqual(codes, [200, 400]);
+    assert.equal((await choose(first, "Other@1234")).status, 400);
+    await login(app, "twice@test.dev", "Newer@1234");
+  });
+
+  it("refuses expired, made-up and malformed links, and never stores the token itself", async () => {
+    await createUser(app, "slow@test.dev");
+    const token = await resetToken(app, "slow@test.dev");
+    const saved = await PasswordReset.findOne({ user: (await User.findOne({ email: "slow@test.dev" }))._id });
+    assert.notEqual(saved.tokenHash, token);
+    assert.ok(saved.expiresAt - Date.now() <= 60 * 60 * 1000);
+    saved.expiresAt = new Date(Date.now() - 1000);
+    await saved.save();
+    for (const bad of [token, "x".repeat(43), "short", { $ne: null }, undefined]) {
+      assert.equal((await choose(bad)).status, 400);
+    }
+    await login(app, "slow@test.dev");
+  });
+
+  it("keeps the link usable after a password that is too weak", async () => {
+    await createUser(app, "weakling@test.dev");
+    const token = await resetToken(app, "weakling@test.dev");
+    assert.equal((await choose(token, "password")).status, 400);
+    assert.equal((await choose(token)).status, 200);
+  });
+
+  it("drops open links when the password is changed or the account is removed", async () => {
+    const changer = await signUp(app, "remembered@test.dev");
+    const token = await resetToken(app, "remembered@test.dev");
+    assert.equal((await changer.put("/api/user/reset").send({ password: PASSWORD, newPassword: "Newer@1234" })).status, 200);
+    assert.equal((await choose(token, "Other@1234")).status, 400);
+
+    await resetToken(app, "remembered@test.dev");
+    await admin.delete(`/api/user/deleteUser/${changer.id}`);
+    assert.equal(await PasswordReset.countDocuments({ user: changer.id }), 0);
+  });
+
+  it("limits requests per address, whether or not there is an account", async () => {
+    const limited = makeApp({ forgot: 100, forgotEmail: 2 });
+    for (const email of ["mod@test.dev", "nobody@test.dev"]) {
+      const codes = [];
+      for (let i = 0; i < 3; i++) codes.push((await forgot(limited, email)).status);
+      assert.deepEqual(codes, [202, 202, 429]);
+    }
+  });
+
+  it("says so in production when there is no mail server, instead of logging the link", async () => {
+    const before = { nodeEnv: env.nodeEnv, smtpUrl: env.smtpUrl };
+    Object.assign(env, { nodeEnv: "production", smtpUrl: "" });
+    try {
+      assert.equal((await forgot(app, "user@test.dev")).status, 503);
+    } finally {
+      Object.assign(env, before);
+    }
   });
 });
 

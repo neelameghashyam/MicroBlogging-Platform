@@ -7,6 +7,7 @@ A **Micro Blogging Platform** built with the **MERN (MongoDB, Express, React, No
 ### 👥 User Registration & Authentication
 - **Sign Up**: Create an account with email and password, with secure password storage.
 - **Login & Logout**: Log in to access the platform and manage sessions smoothly.
+- **Forgot Password**: Get a link by email to choose a new password. It works once, for 1 hour.
 - **Roles**: Users are assigned roles—**User**, **Moderator**, or **Admin**.
 
 ### 🔐 Role-Based Access Control (RBAC)
@@ -55,7 +56,7 @@ npm install
 npm start                # app on http://localhost:3000
 ```
 
-New accounts have to confirm their email address. Without a mail server, the email with the link is **printed in the backend terminal**. Set `EMAIL_VERIFICATION=off` in `Backend/.env` to skip this step. The first account becomes the admin.
+New accounts have to confirm their email address. Without a mail server, the email with the link is **printed in the backend terminal**. Set `EMAIL_VERIFICATION=off` in `Backend/.env` to skip this step. Links for a forgotten password are printed there too. The first account becomes the admin.
 
 Run the tests with `npm test` in either folder. The backend tests need MongoDB and use their own databases, which are deleted afterwards.
 
@@ -69,7 +70,7 @@ The API refuses to start in production until the required settings are there. Al
 | `JWT_SECRET` | A new random value, not the one used locally |
 | `MONGO_URL` | Address of the database, with a username and password |
 | `CORS_ORIGINS` | Address of the frontend, for example `https://blog.example.com` |
-| `SMTP_URL`, `MAIL_FROM` | Mail server for confirmation emails |
+| `SMTP_URL`, `MAIL_FROM` | Mail server for confirmation and password reset emails |
 | `TRUST_PROXY` | `1` when the API runs behind one proxy such as nginx |
 
 - Serve both the frontend and the API over **HTTPS**: the login cookie is not sent otherwise.

@@ -6,7 +6,7 @@ const RECENT_KEY = 'devRecentUsers';
 const PAGE_SIZE = 8;
 const ROLES = ['all', 'admin', 'moderator', 'user'];
 // Pages that make no sense to stay on after switching
-const REDIRECT_PATHS = ['/', '/login', '/register', '/profile-creation', '/forbidden'];
+const REDIRECT_PATHS = ['/', '/login', '/register', '/verify-email', '/forgot-password', '/new-password', '/profile-creation', '/forbidden'];
 
 const readRecent = () => {
     try {
