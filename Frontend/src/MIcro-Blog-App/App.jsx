@@ -14,9 +14,11 @@ import AllPosts from './pages/AllPosts';
 import AllProfiles from './pages/AllProfiles';
 import Dashboard from './pages/Dashboard';
 import Forbidden from './pages/Forbidden';
+import ForgotPassword from './pages/ForgotPassword';
 import ListUsers from './pages/ListUsers';
 import Login from './pages/Login';
 import MyFeed from './pages/MyFeed';
+import NewPassword from './pages/NewPassword';
 import Person from './pages/Person';
 import PostCreation from './pages/PostCreation';
 import PostPage from './pages/PostPage';
@@ -40,6 +42,8 @@ function App() {
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/new-password" element={<NewPassword />} />
                 <Route path="/forbidden" element={<Forbidden />} />
 
                 <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>

@@ -105,6 +105,16 @@ function AuthProvider(props) {
         }
     };
 
+    // People without a profile are asked to create one first
+    const openHome = async (user, page, options) => {
+        try {
+            const { data: profile } = await axios.get(`/api/profile/get/${user._id}`);
+            navigate(profile ? page : '/profile-creation', options);
+        } catch (err) {
+            navigate('/profile-creation', options);
+        }
+    };
+
     // from: the page to open afterwards, see PrivateRoute
     const handleLogin = async (formData, from) => {
         try {
@@ -114,12 +124,7 @@ function AuthProvider(props) {
             dispatch({ type: 'LOGIN_USER', payload: userResponse.data });
             setAccountError(false);
 
-            try {
-                const profileResponse = await axios.get(`/api/profile/get/${userResponse.data._id}`);
-                navigate(profileResponse.data ? from || '/profile' : '/profile-creation');
-            } catch (err) {
-                navigate('/profile-creation');
-            }
+            await openHome(userResponse.data, from || '/profile');
             return success;
         } catch (err) {
             console.error('Login error:', err);
@@ -153,6 +158,31 @@ function AuthProvider(props) {
         }
     };
 
+    const handleForgotPassword = async (formData) => {
+        try {
+            await axios.post('/api/user/forgot', formData);
+            return success;
+        } catch (err) {
+            console.error('Forgot password error:', err);
+            return failure(err, 'Could not send the link. Please try again.');
+        }
+    };
+
+    // Sets a new password from the emailed link, which also logs in
+    const handleNewPassword = async (formData) => {
+        try {
+            const { data: user } = await axios.post('/api/user/new-password', formData);
+            dispatch({ type: 'LOGIN_USER', payload: user });
+            setAccountError(false);
+            toast.success('Your password has been changed.');
+            await openHome(user, '/profile', { replace: true });
+            return success;
+        } catch (err) {
+            console.error('New password error:', err);
+            return failure(err, 'Could not change your password. Please try again.');
+        }
+    };
+
     const handleProfileCreation = async (formData) => {
         try {
             await axios.post('/api/profile/create', formData);
@@ -177,7 +207,7 @@ function AuthProvider(props) {
 
     return (
         <AuthContext.Provider
-            value={{ state, session: state.session, accountError, loadAccount, handleRegister, handleVerify, handleLogin, handleLogout, handleResetPassword, handleProfileCreation, handlePostCreation }}
+            value={{ state, session: state.session, accountError, loadAccount, handleRegister, handleVerify, handleLogin, handleLogout, handleResetPassword, handleForgotPassword, handleNewPassword, handleProfileCreation, handlePostCreation }}
         >
             {props.children}
         </AuthContext.Provider>

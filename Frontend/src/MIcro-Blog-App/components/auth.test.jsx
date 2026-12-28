@@ -6,7 +6,9 @@ import AuthContext from '../context/AuthContext';
 import AuthProvider from './AuthProvider';
 import PrivateRoute from './PrivateRoute';
 import AuthorizRoute from './AuthorizeRoute';
+import ForgotPassword from '../pages/ForgotPassword';
 import Login from '../pages/Login';
+import NewPassword from '../pages/NewPassword';
 import Register from '../pages/Register';
 import VerifyEmail from '../pages/VerifyEmail';
 import axios from '../config/axios';
@@ -44,6 +46,8 @@ const renderAt = (path) =>
                     <Route path="/login" element={<Login />} />
                     <Route path="/register" element={<Register />} />
                     <Route path="/verify-email" element={<VerifyEmail />} />
+                    <Route path="/forgot-password" element={<ForgotPassword />} />
+                    <Route path="/new-password" element={<NewPassword />} />
                     <Route path="/private" element={<PrivateRoute><p>private page</p></PrivateRoute>} />
                     <Route path="/post/:id" element={<PrivateRoute><p>post page</p></PrivateRoute>} />
                     <Route path="/profile" element={<p>profile page</p>} />
@@ -191,6 +195,74 @@ describe('sign-up', () => {
     it('explains an incomplete link', async () => {
         session(null);
         renderAt('/verify-email');
+        expect(await screen.findByRole('heading', { name: "This link isn't complete" })).toBeInTheDocument();
+    });
+});
+
+describe('forgotten password', () => {
+    it('sends a link to the address typed on the login page', async () => {
+        const user = userEvent.setup();
+        session(null);
+        renderAt('/login');
+        await user.type(screen.getByLabelText('Email'), 'a@b.c');
+        await user.click(screen.getByRole('link', { name: 'Forgot your password?' }));
+        expect(screen.getByLabelText('Email')).toHaveValue('a@b.c');
+
+        axios.post.mockResolvedValueOnce({ status: 202, data: {} });
+        await user.click(screen.getByRole('button', { name: 'Send link' }));
+        expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
+        expect(axios.post).toHaveBeenLastCalledWith('/api/user/forgot', { email: 'a@b.c' });
+    });
+
+    it('checks the address and shows why a link could not be sent', async () => {
+        const user = userEvent.setup();
+        session(null);
+        renderAt('/forgot-password');
+        await user.type(screen.getByLabelText('Email'), 'nope');
+        await user.click(screen.getByRole('button', { name: 'Send link' }));
+        expect(screen.getByText('Enter a valid email address.')).toBeInTheDocument();
+
+        axios.post.mockRejectedValueOnce(failed(429, { error: 'Already requested several times.' }));
+        await user.type(screen.getByLabelText('Email'), '@b.co');
+        await user.click(screen.getByRole('button', { name: 'Send link' }));
+        expect(await screen.findByRole('alert')).toHaveTextContent('Already requested several times.');
+    });
+
+    const choose = async (password, confirm = password) => {
+        const user = userEvent.setup();
+        session(null);
+        renderAt('/new-password#the-token');
+        await screen.findByText('session:out user:none');
+        await user.type(screen.getByLabelText('New password'), password);
+        await user.type(screen.getByLabelText('Confirm new password'), confirm);
+        await user.click(screen.getByRole('button', { name: 'Save and log in' }));
+    };
+
+    it('sets the new password from the link and logs in', async () => {
+        axios.post.mockResolvedValueOnce({ data: USER });
+        axios.get.mockImplementation(async (url) => ({ data: url.includes('session') ? { user: null } : { userName: 'A' } }));
+        await choose('Newer@1234');
+        expect(await screen.findByText('profile page')).toBeInTheDocument();
+        expect(screen.getByText('session:in user:a@b.c')).toBeInTheDocument();
+        expect(axios.post).toHaveBeenLastCalledWith('/api/user/new-password', { token: 'the-token', newPassword: 'Newer@1234' });
+    });
+
+    it('refuses passwords that do not match', async () => {
+        axios.post.mockClear();
+        await choose('Newer@1234', 'Other@1234');
+        expect(screen.getByText("The passwords don't match.")).toBeInTheDocument();
+        expect(axios.post).not.toHaveBeenCalled();
+    });
+
+    it('explains an expired link', async () => {
+        axios.post.mockRejectedValueOnce(failed(400, { error: 'This link has expired or was already used.' }));
+        await choose('Newer@1234');
+        expect(await screen.findByRole('alert')).toHaveTextContent('has expired');
+    });
+
+    it('explains an incomplete link', async () => {
+        session(null);
+        renderAt('/new-password');
         expect(await screen.findByRole('heading', { name: "This link isn't complete" })).toBeInTheDocument();
     });
 });

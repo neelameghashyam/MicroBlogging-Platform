@@ -34,6 +34,7 @@ export default function Login() {
                 {message && <p className={styles.message} role="alert">{message}</p>}
                 <FormField label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
                 <FormField label="Password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
+                <Link className={styles.aside} to="/forgot-password" state={{ email: email.trim() }}>Forgot your password?</Link>
                 <Button type="submit" loading={saving}>Log in</Button>
             </form>
         </AuthLayout>

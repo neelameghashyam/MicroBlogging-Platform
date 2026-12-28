@@ -1,4 +1,5 @@
 import { useState, useContext } from 'react';
+import { Link } from 'react-router-dom';
 import AuthContext from '../context/AuthContext';
 import PasswordRules from '../components/auth/PasswordRules';
 import Button from '../components/ui/Button';
@@ -8,7 +9,7 @@ import { isStrongPassword } from '../utils/password';
 import styles from '../components/auth/AuthForm.module.css';
 
 export default function ResetPassword() {
-    const { handleResetPassword } = useContext(AuthContext);
+    const { state, handleResetPassword } = useContext(AuthContext);
     const [password, setPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -41,6 +42,7 @@ export default function ResetPassword() {
             <form className={`${styles.form} ${styles.card}`} onSubmit={handleSubmit} noValidate>
                 {message && <p className={styles.message} role="alert">{message}</p>}
                 <FormField label="Current password" type="password" value={password} onChange={e => setPassword(e.target.value)} error={errors.password} autoComplete="current-password" />
+                <Link className={styles.aside} to="/forgot-password" state={{ email: state.user?.email }}>Forgot your current password?</Link>
                 <FormField label="New password" type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} error={errors.newPassword} autoComplete="new-password" />
                 <PasswordRules value={newPassword} />
                 <FormField label="Confirm new password" type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} error={errors.confirmPassword} autoComplete="new-password" />
