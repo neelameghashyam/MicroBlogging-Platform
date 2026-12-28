@@ -9,7 +9,7 @@ import profileCntrl from "./app/controllers/profile-cntrl.js";
 import postCntrl from "./app/controllers/posts-cntrl.js";
 import mediaCntrl from "./app/controllers/media-cntrl.js";
 import devCntrl from "./app/controllers/dev-cntrl.js";
-import { userRegisterSchema, userLoginSchema, userResetPassSchema, userRoleSchema, userVerifySchema } from "./app/validators/user-validation.js";
+import { userRegisterSchema, userLoginSchema, userResetPassSchema, userRoleSchema, userVerifySchema, userForgotSchema, userNewPassSchema } from "./app/validators/user-validation.js";
 import proflieSchema from "./app/validators/Profile-Validation.js";
 import { postSchemaValidation, commentSchemaValidation } from "./app/validators/post-validation.js";
 import authenticateUser from "./app/middlewares/authentication.js";
@@ -47,6 +47,8 @@ export const createApp = (options = {}) => {
   app.post("/api/user/login", limits.authPerIp, limits.loginFailures, checkSchema(userLoginSchema), userCtrl.login);
   app.post("/api/user/logout", userCtrl.logout);
   app.put("/api/user/reset", authenticateUser, limits.loginFailures, checkSchema(userResetPassSchema), userCtrl.resetPassword);
+  app.post("/api/user/forgot", limits.forgot, checkSchema(userForgotSchema), limits.forgotEmail, userCtrl.forgotPassword);
+  app.post("/api/user/new-password", limits.authPerIp, checkSchema(userNewPassSchema), userCtrl.newPassword);
   app.get("/api/user/session", userCtrl.session);
   app.get("/api/user/account", authenticateUser, userCtrl.account);
   app.get("/api/user/list", authenticateUser, authorization(["admin", "moderator"]), userCtrl.allUsers);

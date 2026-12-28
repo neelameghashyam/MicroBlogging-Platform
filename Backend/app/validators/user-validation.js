@@ -38,14 +38,23 @@ export const userLoginSchema = {
   },
 };
 
+const emailedToken = {
+  in: ["body"],
+  exists: { errorMessage: "token is required", bail: true },
+  isString: { errorMessage: "token must be text", bail: true },
+  isLength: { options: { min: 20, max: 100 }, errorMessage: "This link is not complete. Open it from the email again." },
+};
+
 export const userVerifySchema = {
-  token: {
-    in: ["body"],
-    exists: { errorMessage: "token is required", bail: true },
-    isString: { errorMessage: "token must be text", bail: true },
-    isLength: { options: { min: 20, max: 100 }, errorMessage: "This link is not complete. Open it from the email again." },
-  },
+  token: emailedToken,
   password: userLoginSchema.password,
+};
+
+export const userForgotSchema = { email };
+
+export const userNewPassSchema = {
+  token: emailedToken,
+  newPassword: strongPassword("newPassword"),
 };
 
 export const userResetPassSchema = {

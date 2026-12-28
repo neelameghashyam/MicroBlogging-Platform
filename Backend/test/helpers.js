@@ -31,7 +31,7 @@ export const useTestDb = async (name) => {
   });
 };
 
-export const makeApp = (rateLimits = { login: 1000, auth: 1000, register: 1000, registerEmail: 1000, api: 100000 }) => createApp({ rateLimits });
+export const makeApp = (rateLimits = { login: 1000, auth: 1000, register: 1000, registerEmail: 1000, forgot: 1000, forgotEmail: 1000, api: 100000 }) => createApp({ rateLimits });
 
 // A logged-in browser: keeps the session cookie and sends the header the CSRF check expects
 export const client = (app) => {
@@ -52,6 +52,17 @@ export const register = (app, email, password = PASSWORD) =>
 // The token from the last confirmation email sent to this address
 export const emailedToken = (email) =>
   outbox.filter((m) => m.to === email).at(-1)?.text.match(/verify-email#(\S+)/)?.[1];
+
+// Asks for a reset link and returns its token. The email is sent after the answer, so wait for it.
+export const resetToken = async (app, email) => {
+  const links = () => outbox.filter((m) => m.to === email).map((m) => m.text.match(/new-password#(\S+)/)?.[1]).filter(Boolean);
+  const before = links().length;
+  const res = await request(app).post("/api/user/forgot").send({ email });
+  if (res.status !== 202) throw new Error(`forgot ${email} failed: ${res.status} ${JSON.stringify(res.body)}`);
+  for (let i = 0; i < 100 && links().length === before; i++) await new Promise((done) => setTimeout(done, 20));
+  if (links().length === before) throw new Error(`no reset link was sent to ${email}`);
+  return links().at(-1);
+};
 
 export const verify = (app, token, password = PASSWORD) =>
   request(app).post("/api/user/verify").send({ token, password });
