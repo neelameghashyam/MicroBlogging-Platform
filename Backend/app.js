@@ -67,6 +67,10 @@ export const createApp = (options = {}) => {
   app.put("/api/post/edit/:id", authenticateUser, authorization(all), validId("id"), upload.single("file"), checkSchema(postSchemaValidation), postCntrl.edit);
   app.put("/api/post/like/:id", authenticateUser, validId("id"), postCntrl.likes);
   app.get("/api/post/get-posts/:id", authenticateUser, validId("id"), postCntrl.getPostsOfUser);
+  app.get("/api/post/get/:id", authenticateUser, validId("id"), postCntrl.getPost);
+  app.get("/api/post/saved", authenticateUser, postCntrl.savedPosts);
+  app.put("/api/post/save/:id", authenticateUser, validId("id"), postCntrl.save);
+  app.delete("/api/post/save/:id", authenticateUser, validId("id"), postCntrl.unsave);
   app.get("/api/post/all-posts", authenticateUser, postCntrl.allPosts);
   app.get("/api/post/feed", authenticateUser, postCntrl.feed);
   app.get("/api/post/stats", authenticateUser, postCntrl.stats);
