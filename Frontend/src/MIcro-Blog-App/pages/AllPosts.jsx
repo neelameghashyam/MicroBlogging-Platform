@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SearchX, X } from 'lucide-react';
+import useDebounced from '../hooks/useDebounced';
 import useMediaQuery from '../hooks/useMediaQuery';
 import usePosts from '../hooks/usePosts';
 import PostList from '../components/posts/PostList';
@@ -10,20 +11,10 @@ import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import SearchInput from '../components/ui/SearchInput';
 import Tabs from '../components/ui/Tabs';
-import { fetchPostsPage, fetchTopics } from '../utils/api';
+import { fetchPosts, fetchTopics } from '../utils/api';
 import styles from './AllPosts.module.css';
 
 const SORTS = [{ value: 'recent', label: 'Recent' }, { value: 'popular', label: 'Popular' }];
-
-// Waits until typing pauses before searching
-const useDebounced = (value, delay = 300) => {
-    const [debounced, setDebounced] = useState(value);
-    useEffect(() => {
-        const id = setTimeout(() => setDebounced(value), delay);
-        return () => clearTimeout(id);
-    }, [value, delay]);
-    return debounced;
-};
 
 // Search, topic and sorting run on the server, one page at a time
 export default function AllPosts() {
@@ -42,8 +33,8 @@ export default function AllPosts() {
         fetchTopics(8).then(setTopics).catch(err => console.error('Error loading topics:', err));
     }, [showTopics]);
 
-    const load = useCallback((page) => fetchPostsPage(page, { q: term, topic, sort }), [term, topic, sort]);
-    const list = usePosts(load, { paged: true });
+    const load = useCallback((skip) => fetchPosts(skip, { q: term, topic, sort }), [term, topic, sort]);
+    const list = usePosts(load);
 
     const clearFilters = () => {
         setSearch('');

@@ -15,12 +15,11 @@ import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PageHeader from '../components/ui/PageHeader';
 import Tabs from '../components/ui/Tabs';
 import { api, fetchUserPosts, getErrorMessage, getFieldErrors } from '../utils/api';
-import { newestFirst } from '../utils/format';
 
 function MyPosts() {
     const { state } = useContext(AuthContext);
     const userId = state.user._id;
-    const load = useCallback(async () => (await fetchUserPosts(userId)).sort(newestFirst), [userId]);
+    const load = useCallback((skip) => fetchUserPosts(skip, userId), [userId]);
 
     return (
         <PostList {...usePosts(load)} empty={
@@ -30,7 +29,7 @@ function MyPosts() {
 }
 
 export default function Profile() {
-    const { me, setMe, others, status, reload } = usePeople();
+    const { me, setMe, status, reload } = usePeople();
     const [editing, setEditing] = useState(false);
     const [tab, setTab] = useState('posts');
 
@@ -74,9 +73,9 @@ export default function Profile() {
                 { value: 'following', label: `Following ${following.length}` },
             ]} />
             {tab === 'posts' && <MyPosts />}
-            {tab === 'followers' && <PeopleList people={others.filter(p => followers.includes(p.user))} emptyTitle="No followers yet" />}
+            {tab === 'followers' && <PeopleList key="followers" relation="followers" emptyTitle="No followers yet" />}
             {tab === 'following' && (
-                <PeopleList people={others.filter(p => following.includes(p.user))} emptyTitle="You aren't following anyone yet"
+                <PeopleList key="following" relation="following" emptyTitle="You aren't following anyone yet"
                     emptyAction={<Button to="/allProfiles">Discover people</Button>} />
             )}
         </>

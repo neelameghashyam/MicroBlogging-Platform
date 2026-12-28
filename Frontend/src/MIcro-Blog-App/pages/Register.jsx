@@ -15,6 +15,7 @@ export default function Register() {
     const [errors, setErrors] = useState({});
     const [message, setMessage] = useState('');
     const [saving, setSaving] = useState(false);
+    const [sentTo, setSentTo] = useState('');
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -28,11 +29,21 @@ export default function Register() {
         setSaving(true);
         const result = await handleRegister({ email, password });
         setSaving(false);
+        if (result.checkEmail) setSentTo(email.trim());
         if (!result.ok) {
             setErrors(result.fields);
             if (Object.keys(result.fields).length === 0) setMessage(result.message);
         }
     };
+
+    if (sentTo) {
+        return (
+            <AuthLayout title="Check your email" footer={<>Already have an account? <Link to="/login">Log in</Link></>}
+                description={<>We sent an email to <strong>{sentTo}</strong>. Open the link in it within 24 hours to finish creating your account.</>}>
+                <Button variant="secondary" onClick={() => setSentTo('')}>Use a different email</Button>
+            </AuthLayout>
+        );
+    }
 
     return (
         <AuthLayout title="Create your account" description="Join MicroBlog to post, comment and follow people."
