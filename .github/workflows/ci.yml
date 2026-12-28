@@ -30,8 +30,8 @@ jobs:
         run: npm test
         env:
           TEST_MONGO_URL: mongodb://localhost:27017
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
 
   frontend:
     runs-on: ubuntu-latest
@@ -47,12 +47,10 @@ jobs:
           cache-dependency-path: Frontend/package-lock.json
       - run: npm ci
       - name: Lint
-        run: npx eslint --max-warnings=0 --ext .js src
+        run: npm run lint
       - name: Tests
-        run: npm test -- --watchAll=false
-        env:
-          CI: true
+        run: npm test
       - name: Build
         run: npm run build
-        env:
-          CI: true
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
