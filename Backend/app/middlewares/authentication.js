@@ -24,29 +24,33 @@ export const setAuthCookie = (res, user) =>
 
 export const clearAuthCookie = (res) => res.clearCookie(AUTH_COOKIE, cookieOptions());
 
-const unauthorized = (res, error = "Please log in.") => res.status(401).json({ error });
+const EXPIRED = "Your session has expired. Please log in again.";
 
+// The user behind the request's token: { user } or { error }.
 // Accepts the session cookie, or an Authorization header for API clients.
 // The user and role are read from the database on every request, so removing a user,
 // changing their role or changing their password takes effect immediately.
-const authenticateUser = async (req, res, next) => {
-  const fromCookie = req.cookies?.[AUTH_COOKIE];
-  const token = fromCookie || req.headers.authorization?.replace(/^Bearer\s+/i, "");
-  if (!token) return unauthorized(res);
+export const findSession = async (req) => {
+  const token = req.cookies?.[AUTH_COOKIE] || req.headers.authorization?.replace(/^Bearer\s+/i, "");
+  if (!token) return { error: "Please log in." };
 
   let data;
   try {
     data = jwt.verify(token, env.jwtSecret, { algorithms: ["HS256"] });
   } catch {
-    return unauthorized(res, "Your session has expired. Please log in again.");
+    return { error: EXPIRED };
   }
-  if (!mongoose.isValidObjectId(data.userID)) return unauthorized(res);
+  if (!mongoose.isValidObjectId(data.userID)) return { error: EXPIRED };
 
+  const user = await User.findById(data.userID);
+  if (!user || (user.tokenVersion || 0) !== (data.v || 0)) return { error: EXPIRED };
+  return { user };
+};
+
+const authenticateUser = async (req, res, next) => {
   try {
-    const user = await User.findById(data.userID).select("role tokenVersion").lean();
-    if (!user || (user.tokenVersion || 0) !== (data.v || 0)) {
-      return unauthorized(res, "Your session has expired. Please log in again.");
-    }
+    const { user, error } = await findSession(req);
+    if (error) return res.status(401).json({ error });
     req.userID = String(user._id);
     req.role = user.role;
     next();

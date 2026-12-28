@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js",
+    "dev": "node --watch index.js",
     "test": "node --test --test-concurrency=2 \"test/*.test.js\"",
     "migrate:media": "node scripts/migrate-uploads-to-db.js"
   },
@@ -24,10 +24,10 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.6",
-    "multer": "^2.5.0"
+    "multer": "^2.5.0",
+    "nodemailer": "^11.4.1"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14",
     "supertest": "^7.3.2"
   },
   "engines": {

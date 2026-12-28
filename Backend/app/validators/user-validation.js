@@ -38,6 +38,16 @@ export const userLoginSchema = {
   },
 };
 
+export const userVerifySchema = {
+  token: {
+    in: ["body"],
+    exists: { errorMessage: "token is required", bail: true },
+    isString: { errorMessage: "token must be text", bail: true },
+    isLength: { options: { min: 20, max: 100 }, errorMessage: "This link is not complete. Open it from the email again." },
+  },
+  password: userLoginSchema.password,
+};
+
 export const userResetPassSchema = {
   password: {
     exists: { errorMessage: "password field is required", bail: true },

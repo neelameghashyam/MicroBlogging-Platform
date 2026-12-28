@@ -1,11 +1,15 @@
+import crypto from "crypto";
 import { validationResult } from "express-validator";
 import bcryptjs from "bcryptjs";
 import User from "../models/user-model.js";
 import Profile from "../models/profile-model.js";
 import Post from "../models/post-model.js";
-import { setAuthCookie, clearAuthCookie } from "../middlewares/authentication.js";
+import PendingUser from "../models/pending-user-model.js";
+import env from "../../config/env.js";
+import { AUTH_COOKIE, clearAuthCookie, findSession, setAuthCookie } from "../middlewares/authentication.js";
+import { sendAlreadyRegistered, sendVerification } from "../services/mail.js";
 import { removeMedia } from "../services/media.js";
-import { serverError } from "../utils/http.js";
+import { paging, searchTerm, serverError } from "../utils/http.js";
 
 const userCtrl = {};
 
@@ -14,8 +18,24 @@ const INVALID_LOGIN = "invalid email / password";
 // Compared against when the email is unknown, so both cases take the same time
 const DUMMY_HASH = bcryptjs.hashSync("timing-equaliser-not-a-password", SALT_ROUNDS);
 
+const VERIFY_HOURS = 24;
+
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
 const emailTaken = (res, email) =>
     res.status(400).json({ errors: [{ type: "field", value: email, msg: "email already exists", path: "email", location: "body" }] });
+
+// Saves the account. The very first one becomes the admin: checking for the oldest user after
+// saving means two sign-ups at the same moment can't both become admin.
+const createAccount = async (email, passwordHash) => {
+    const user = await User.create({ email, password: passwordHash });
+    const oldest = await User.findOne().sort({ _id: 1 }).select("_id").lean();
+    if (String(oldest._id) === String(user._id)) {
+        user.role = "admin";
+        await user.save();
+    }
+    return user;
+};
 
 userCtrl.register = async (req, res) => {
     const errors = validationResult(req);
@@ -24,20 +44,70 @@ userCtrl.register = async (req, res) => {
     }
     const { email, password } = req.body;
     try {
-        if (await User.exists({ email })) return emailTaken(res, email);
-        const user = new User({ email, password: await bcryptjs.hash(password, SALT_ROUNDS) });
-        await user.save();
+        // Always hashed, so known and unknown addresses take the same time
+        const passwordHash = await bcryptjs.hash(password, SALT_ROUNDS);
+        const taken = await User.exists({ email });
 
-        // The very first account becomes the admin. Checking for the oldest user after saving
-        // means two sign-ups at the same moment can't both become admin.
-        const oldest = await User.findOne().sort({ _id: 1 }).select("_id").lean();
-        if (String(oldest._id) === String(user._id)) {
-            user.role = "admin";
-            await user.save();
+        if (!env.emailVerification) {
+            if (taken) return emailTaken(res, email);
+            return res.status(201).json(await createAccount(email, passwordHash));
         }
-        res.status(201).json(user);
+
+        if (taken) {
+            sendAlreadyRegistered(email);
+        } else {
+            const token = crypto.randomBytes(32).toString("base64url");
+            await PendingUser.create({
+                email,
+                password: passwordHash,
+                tokenHash: hashToken(token), // like passwords, the token itself is never stored
+                expiresAt: new Date(Date.now() + VERIFY_HOURS * 60 * 60 * 1000),
+            });
+            sendVerification(email, token);
+        }
+        // The same answer either way: only the owner of the inbox learns whether there is an account
+        res.status(202).json({ message: "Check your email to finish creating your account." });
     } catch (err) {
         if (err.code === 11000) return emailTaken(res, email); // signed up twice at the same moment
+        serverError(res, err);
+    }
+};
+
+// Creates the account from the emailed link and logs in. The password is asked again because
+// anyone can sign up with somebody else's address: without it, the owner of that address
+// could open the link and activate an account whose password a stranger knows.
+userCtrl.verify = async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+    }
+    const { token, password } = req.body;
+    try {
+        const pending = await PendingUser.findOne({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() } });
+        if (!pending) {
+            return res.status(400).json({ error: "This link has expired or was already used. Log in, or sign up again." });
+        }
+        if (!(await bcryptjs.compare(password, pending.password))) {
+            return res.status(401).json({ error: "That isn't the password you signed up with." });
+        }
+        const user = await createAccount(pending.email, pending.password);
+        await PendingUser.deleteMany({ email: pending.email });
+        setAuthCookie(res, user);
+        res.status(201).json(user);
+    } catch (err) {
+        if (err.code === 11000) return res.status(400).json({ error: "This account is already active. Log in instead." });
+        serverError(res, err);
+    }
+};
+
+// Who is logged in, if anyone. Unlike /account this is not an error for visitors.
+userCtrl.session = async (req, res) => {
+    try {
+        const { user, error } = await findSession(req);
+        const hadCookie = Boolean(req.cookies?.[AUTH_COOKIE]);
+        if (!user && hadCookie) clearAuthCookie(res);
+        res.json({ user: user || null, message: !user && hadCookie ? error : null });
+    } catch (err) {
         serverError(res, err);
     }
 };
@@ -111,11 +181,30 @@ const maskEmail = (email) => {
     return `${name.slice(0, 1)}***@${domain || ""}`;
 };
 
+// One page of users with their name and picture. ?q= searches name and role, and for admins
+// also email. Moderators can't search by email: that would let them guess the masked part.
 userCtrl.allUsers = async (req, res) => {
     try {
-        const users = (await User.find().sort({ createdAt: 1 })).map((u) => u.toJSON());
-        if (req.role !== "admin") users.forEach((u) => { u.email = maskEmail(u.email); });
-        res.status(200).json(users);
+        const isAdmin = req.role === "admin";
+        const term = searchTerm(req.query.q);
+        let filter = {};
+        if (term) {
+            const named = await Profile.find({ userName: term }).select("user").lean();
+            filter = { $or: [{ _id: { $in: named.map((p) => p.user) } }, { role: term }, ...(isAdmin ? [{ email: term }] : [])] };
+        }
+        const { skip, limit } = paging(req.query);
+        const [users, total] = await Promise.all([
+            User.find(filter).sort({ createdAt: 1, _id: 1 }).skip(skip).limit(limit),
+            User.countDocuments(filter),
+        ]);
+        const profiles = await Profile.find({ user: { $in: users.map((u) => u._id) } }).select("user userName file").lean();
+        const byUser = new Map(profiles.map((p) => [String(p.user), { userName: p.userName, file: p.file }]));
+        res.set("X-Total-Count", String(total));
+        res.status(200).json(users.map((u) => ({
+            ...u.toJSON(),
+            email: isAdmin ? u.email : maskEmail(u.email),
+            profile: byUser.get(String(u._id)) || null,
+        })));
     } catch (err) {
         serverError(res, err);
     }
