@@ -27,18 +27,33 @@ export const fileUrl = (path) => (path ? axios.defaults.baseURL + encodeURI(path
 
 export const PAGE_SIZE = 10;
 
-// One page of posts, newest first. filters: { q, topic, sort }
-export const fetchPostsPage = async (page, filters = {}) => {
-    const params = { page, limit: PAGE_SIZE };
-    if (filters.q) params.q = filters.q;
-    if (filters.topic) params.topic = filters.topic;
-    if (filters.sort) params.sort = filters.sort;
-    return (await api.get('/api/post/all-posts', { params })).data;
+// Lists are fetched one page at a time: "skip" is how many items are already shown.
+// Filters without a value are left out.
+const getPage = (url, skip, filters = {}) => {
+    const used = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+    return api.get(url, { params: { ...used, skip, limit: PAGE_SIZE } });
 };
 
-// One page of posts from the people the user follows
-export const fetchFeedPage = async (page) => (await api.get('/api/post/feed', { params: { page, limit: PAGE_SIZE } })).data;
+// filters: { q, topic, sort }
+export const fetchPosts = async (skip, filters) => (await getPage('/api/post/all-posts', skip, filters)).data;
 
-export const fetchUserPosts = async (userId) => (await api.get(`/api/post/get-posts/${userId}`)).data;
+// Posts from the people the user follows
+export const fetchFeed = async (skip) => (await getPage('/api/post/feed', skip)).data;
+
+export const fetchUserPosts = async (skip, userId) => (await getPage(`/api/post/get-posts/${userId}`, skip)).data;
+
+// { posts, likes, comments } over all of the user's own posts
+export const fetchPostStats = async () => (await api.get('/api/post/stats')).data;
 
 export const fetchTopics = async (limit) => (await api.get('/api/post/topics', { params: { limit } })).data;
+
+// filters: { q, relation: 'followers' | 'following' | 'suggested' }
+export const fetchPeople = async (skip, filters) => (await getPage('/api/profiles', skip, filters)).data;
+
+export const fetchNames = async (ids) => (await api.get('/api/profiles/lookup', { params: { ids: ids.join(',') } })).data;
+
+// filters: { q }. total counts every match, not just this page.
+export const fetchUsers = async (skip, filters) => {
+    const response = await getPage('/api/user/list', skip, filters);
+    return { users: response.data, total: Number(response.headers['x-total-count']) };
+};

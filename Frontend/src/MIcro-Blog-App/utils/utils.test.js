@@ -2,7 +2,7 @@ import { getErrorMessage, getFieldErrors, fileUrl } from './api';
 import { parseKeywords, plural, timeAgo } from './format';
 import { isStrongPassword } from './password';
 
-jest.mock('../config/axios', () => ({ defaults: { baseURL: 'http://api.test' } }));
+vi.mock('../config/axios', () => ({ default: { defaults: { baseURL: 'http://api.test' } } }));
 
 describe('getErrorMessage', () => {
     it('explains when the server could not be reached', () => {

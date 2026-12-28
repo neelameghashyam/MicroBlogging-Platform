@@ -62,6 +62,11 @@ svg {
   box-shadow: var(--focus-ring);
 }
 
+.load-more {
+  display: grid;
+  margin-top: var(--space-4);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

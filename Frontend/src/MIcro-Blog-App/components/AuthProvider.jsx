@@ -45,17 +45,17 @@ function AuthProvider(props) {
     const loadAccount = useCallback(async () => {
         setAccountError(false);
         try {
-            const userResponse = await axios.get('/api/user/account');
-            dispatch({ type: 'LOGIN_USER', payload: userResponse.data });
-        } catch (err) {
-            if (err.response?.status === 401) {
-                dispatch({ type: 'LOGOUT_USER' });
-                // Only mention it when there was a session that ran out, not for a first visit
-                if (/expired/i.test(err.response.data?.error || '')) toast(err.response.data.error);
+            const { user, message } = (await axios.get('/api/user/session')).data;
+            if (user) {
+                dispatch({ type: 'LOGIN_USER', payload: user });
             } else {
-                console.error('Error fetching user data:', err);
-                setAccountError(true);
+                dispatch({ type: 'LOGOUT_USER' });
+                // Only set when there was a session that ran out, not for a first visit
+                if (message) toast(message);
             }
+        } catch (err) {
+            console.error('Error fetching user data:', err);
+            setAccountError(true);
         }
     }, []);
 
@@ -69,7 +69,7 @@ function AuthProvider(props) {
     useEffect(() => {
         const id = axios.interceptors.response.use(undefined, (err) => {
             const url = err.config?.url || '';
-            if (err.response?.status === 401 && sessionRef.current === 'in' && !url.includes('/api/user/login') && !url.includes('/api/user/reset')) {
+            if (err.response?.status === 401 && sessionRef.current === 'in' && !url.includes('/api/user/login') && !url.includes('/api/user/verify') && !url.includes('/api/user/reset')) {
                 endSession('Your session has expired. Please log in again.');
             }
             return Promise.reject(err);
@@ -79,13 +79,29 @@ function AuthProvider(props) {
 
     const handleRegister = async (formData) => {
         try {
-            await axios.post('/api/user/register', formData);
+            const response = await axios.post('/api/user/register', formData);
+            // 202: the account is created once the emailed link is opened
+            if (response.status === 202) return { ...success, checkEmail: true };
             toast.success('Account created. You can log in now.');
             navigate('/login');
             return success;
         } catch (err) {
             console.error('Registration error:', err);
             return failure(err, 'Registration failed. Please try again.');
+        }
+    };
+
+    // Activates the account from the emailed link, which also logs in
+    const handleVerify = async (formData) => {
+        try {
+            const response = await axios.post('/api/user/verify', formData);
+            dispatch({ type: 'LOGIN_USER', payload: response.data });
+            toast.success('Your account is ready.');
+            navigate('/profile-creation', { replace: true });
+            return success;
+        } catch (err) {
+            console.error('Verification error:', err);
+            return failure(err, 'Could not activate your account. Please try again.');
         }
     };
 
@@ -160,7 +176,7 @@ function AuthProvider(props) {
 
     return (
         <AuthContext.Provider
-            value={{ state, session: state.session, accountError, loadAccount, handleRegister, handleLogin, handleLogout, handleResetPassword, handleProfileCreation, handlePostCreation }}
+            value={{ state, session: state.session, accountError, loadAccount, handleRegister, handleVerify, handleLogin, handleLogout, handleResetPassword, handleProfileCreation, handlePostCreation }}
         >
             {props.children}
         </AuthContext.Provider>

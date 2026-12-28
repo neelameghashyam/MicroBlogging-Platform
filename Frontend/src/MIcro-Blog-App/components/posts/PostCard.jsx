@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ellipsis, Heart, MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import AuthContext from '../../context/AuthContext';
-import { usePeople } from '../../context/PeopleContext';
+import { usePerson } from '../../context/PeopleContext';
 import { fullDate, parseKeywords, plural, timeAgo } from '../../utils/format';
 import Menu from '../ui/Menu';
 import UserAvatar from '../ui/UserAvatar';
@@ -15,7 +15,7 @@ import styles from './PostCard.module.css';
 // actions come from usePosts
 export default function PostCard({ post, actions }) {
     const { state } = useContext(AuthContext);
-    const { profileOf, nameOf } = usePeople();
+    const { name: author, file: authorPicture } = usePerson(post.user);
     const [showComments, setShowComments] = useState(false);
     const [editing, setEditing] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -24,7 +24,6 @@ export default function PostCard({ post, actions }) {
     const canModerate = role === 'admin' || role === 'moderator';
     const canManage = canModerate || post.user === userId;
     const liked = post.likes.includes(userId);
-    const author = nameOf(post.user);
     const keywords = parseKeywords(post.keywords);
 
     const handleEdit = async (values) => {
@@ -37,7 +36,7 @@ export default function PostCard({ post, actions }) {
         <article className={styles.card}>
             <div className={styles.main}>
                 <header className={styles.header}>
-                    <UserAvatar name={author} file={profileOf(post.user)?.file} />
+                    <UserAvatar name={author} file={authorPicture} />
                     <div className={styles.byline}>
                         <strong>{author}</strong>
                         <time dateTime={post.createdAt} title={fullDate(post.createdAt)}>{timeAgo(post.createdAt)}</time>

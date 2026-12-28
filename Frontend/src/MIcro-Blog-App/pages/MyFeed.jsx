@@ -11,13 +11,13 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PageHeader from '../components/ui/PageHeader';
-import { fetchFeedPage } from '../utils/api';
+import { fetchFeed } from '../utils/api';
 
 function Feed({ following }) {
     // A string, so posts are only fetched again when the people followed really change
     const ids = following.join(',');
-    const load = useCallback(async (page) => (ids ? fetchFeedPage(page) : []), [ids]);
-    const feed = usePosts(load, { paged: true });
+    const load = useCallback(async (skip) => (ids ? fetchFeed(skip) : []), [ids]);
+    const feed = usePosts(load);
 
     return (
         <PostList {...feed} empty={
