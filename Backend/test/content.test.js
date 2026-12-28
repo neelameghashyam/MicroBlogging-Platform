@@ -4,7 +4,7 @@ import request from "supertest";
 import { useTestDb, makeApp, signUp, PNG } from "./helpers.js";
 import Profile from "../app/models/profile-model.js";
 
-useTestDb("content");
+await useTestDb("content");
 const app = makeApp();
 let admin, mod, ann, ben, noProfile;
 
@@ -50,6 +50,22 @@ describe("profiles", () => {
     assert.ok(res.body.some((p) => p.user === ben.id));
   });
 
+  it("pages and searches people", async () => {
+    const one = (await ann.get("/api/profiles?limit=1")).body;
+    const two = (await ann.get("/api/profiles?limit=1&skip=1")).body;
+    assert.equal(one.length, 1);
+    assert.notEqual(one[0]._id, two[0]._id);
+    assert.deepEqual((await ann.get("/api/profiles?q=ben%20r")).body.map((p) => p.userName), ["Ben Reader"]);
+  });
+
+  it("looks up names for a list of ids and nothing more", async () => {
+    const res = await ann.get(`/api/profiles/lookup?ids=${ben.id},${ann.id},not-an-id,${noProfile.id}`);
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body.map((p) => p.userName).sort(), ["Ann Writer", "Ben Reader"]);
+    assert.ok(res.body.every((p) => !("followers" in p) && !("bio" in p)));
+    assert.deepEqual((await ann.get("/api/profiles/lookup")).body, []);
+  });
+
   it("answers 400 for an invalid id and 404 for a missing profile", async () => {
     assert.equal((await ann.get("/api/profile/get/nope")).status, 400);
     assert.equal((await ann.get(`/api/profile/get/${noProfile.id}`)).status, 404);
@@ -70,6 +86,14 @@ describe("follow and unfollow", () => {
     assert.equal((await ben.put(`/api/profile/unfollow/${ann.id}`)).status, 200);
     assert.ok(!(await Profile.findOne({ user: ann.id })).followers.includes(ben.id));
     await ben.put(`/api/profile/follow/${ann.id}`);
+  });
+
+  it("lists followers, people followed and suggestions", async () => {
+    const names = async (c, relation) => (await c.get(`/api/profiles?relation=${relation}`)).body.map((p) => p.userName);
+    assert.deepEqual(await names(ann, "followers"), ["Ben Reader"]);
+    assert.deepEqual(await names(ben, "following"), ["Ann Writer"]);
+    const suggested = await names(ben, "suggested");
+    assert.ok(suggested.includes("Mod Person") && !suggested.includes("Ann Writer") && !suggested.includes("Ben Reader"));
   });
 
   it("refuses yourself, people without a profile, and you without a profile", async () => {
@@ -165,6 +189,18 @@ describe("posts", () => {
     assert.equal((await mod.put(`/api/post/edit/${first._id}`).send({ ...edit, title: "Morning sketch" })).status, 200);
     const temp = await post(ann, "Temporary");
     assert.equal((await admin.delete(`/api/post/delete/${temp._id}`)).status, 200);
+  });
+
+  it("never returns more than 50 posts at once", async () => {
+    const { default: Post } = await import("../app/models/post-model.js");
+    await Post.insertMany(Array.from({ length: 55 }, (_, i) => ({ title: `Bulk ${i}`, body: "x", user: mod.id })));
+    assert.equal((await ann.get("/api/post/all-posts")).body.length, 50);
+    assert.equal((await ann.get("/api/post/all-posts?limit=9999")).body.length, 50);
+    assert.equal((await ann.get(`/api/post/get-posts/${mod.id}?skip=50`)).body.length, 5);
+    assert.equal((await ann.get("/api/post/all-posts?skip=-5&limit=abc")).status, 200);
+    assert.deepEqual((await mod.get("/api/post/stats")).body, { posts: 55, likes: 0, comments: 0 });
+    assert.deepEqual((await noProfile.get("/api/post/stats")).body, { posts: 0, likes: 0, comments: 0 });
+    await Post.deleteMany({ title: /^Bulk/ });
   });
 
   it("validates posts and comments", async () => {

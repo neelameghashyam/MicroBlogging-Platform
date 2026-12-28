@@ -20,5 +20,3 @@ export const parseKeywords = (keywords) => [
 ];
 
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-export const newestFirst = (a, b) => new Date(b.createdAt) - new Date(a.createdAt);

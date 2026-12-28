@@ -1,5 +1,5 @@
 // Shared setup for the API tests. Each test file uses its own throwaway database.
-import { after, before } from "node:test";
+import { after } from "node:test";
 import mongoose from "mongoose";
 import request from "supertest";
 
@@ -7,29 +7,31 @@ process.env.NODE_ENV = "test";
 process.env.ENABLE_DEV_SWITCHER = "false";
 process.env.JWT_SECRET = "test-secret-that-is-long-enough-for-checkEnv-0123456789";
 process.env.CORS_ORIGINS = "http://localhost:3000";
+process.env.EMAIL_VERIFICATION = "on";
 
 const { createApp } = await import("../app.js");
 const { default: configDb } = await import("../config/db.js");
+const { outbox } = await import("../app/services/mail.js");
+export { outbox };
 
 export const PASSWORD = "Test@1234";
 
 // Never let the tests touch a real database: the name must end in "-test"
-export const useTestDb = (name) => {
-  const base = (process.env.TEST_MONGO_URL || "mongodb://localhost:27017").replace(/\/+$/, "");
+// Awaited at the top of each test file, so the database is empty and indexed before any hook runs.
+export const useTestDb = async (name) => {
+  const base = (process.env.TEST_MONGO_URL || "mongodb://127.0.0.1:27017").replace(/\/+$/, "");
   const url = `${base}/microblog-${name}-test`;
-  before(async () => {
-    await configDb(url);
-    if (!mongoose.connection.name.endsWith("-test")) throw new Error("Refusing to run tests on " + mongoose.connection.name);
-    await mongoose.connection.dropDatabase();
-    await configDb(url); // indexes again after the drop
-  });
+  const wipe = await mongoose.createConnection(url, { serverSelectionTimeoutMS: 5000 }).asPromise();
+  await wipe.dropDatabase();
+  await wipe.close();
+  await configDb(url);
   after(async () => {
-    await mongoose.connection.dropDatabase();
+    if (mongoose.connection.name.endsWith("-test")) await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
   });
 };
 
-export const makeApp = (rateLimits = { login: 1000, auth: 1000, register: 1000, api: 100000 }) => createApp({ rateLimits });
+export const makeApp = (rateLimits = { login: 1000, auth: 1000, register: 1000, registerEmail: 1000, api: 100000 }) => createApp({ rateLimits });
 
 // A logged-in browser: keeps the session cookie and sends the header the CSRF check expects
 export const client = (app) => {
@@ -47,6 +49,22 @@ export const client = (app) => {
 export const register = (app, email, password = PASSWORD) =>
   request(app).post("/api/user/register").send({ email, password });
 
+// The token from the last confirmation email sent to this address
+export const emailedToken = (email) =>
+  outbox.filter((m) => m.to === email).at(-1)?.text.match(/verify-email#(\S+)/)?.[1];
+
+export const verify = (app, token, password = PASSWORD) =>
+  request(app).post("/api/user/verify").send({ token, password });
+
+// Signs up and opens the emailed link
+export const createUser = async (app, email) => {
+  const res = await register(app, email);
+  if (res.status !== 202) throw new Error(`register ${email} failed: ${res.status} ${JSON.stringify(res.body)}`);
+  const done = await verify(app, emailedToken(email));
+  if (done.status !== 201) throw new Error(`verify ${email} failed: ${done.status} ${JSON.stringify(done.body)}`);
+  return done;
+};
+
 export const login = async (app, email, password = PASSWORD) => {
   const c = client(app);
   const res = await c.post("/api/user/login").send({ email, password });
@@ -57,10 +75,9 @@ export const login = async (app, email, password = PASSWORD) => {
   return c;
 };
 
-// Registers and logs in; with a name also creates the profile
+// Creates an account and logs in; with a name also creates the profile
 export const signUp = async (app, email, name) => {
-  const res = await register(app, email);
-  if (res.status !== 201) throw new Error(`register ${email} failed: ${res.status} ${JSON.stringify(res.body)}`);
+  await createUser(app, email);
   const c = await login(app, email);
   if (name) {
     const p = await c.post("/api/profile/create").field("userName", name);

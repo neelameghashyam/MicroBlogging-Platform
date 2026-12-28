@@ -1,4 +1,4 @@
-import { useCallback, useContext, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
 import { Heart, MessageCircle, Pencil, SquarePen, Trash2 } from 'lucide-react';
 import AuthContext from '../context/AuthContext';
 import usePosts from '../hooks/usePosts';
@@ -10,11 +10,9 @@ import EmptyState from '../components/ui/EmptyState';
 import ErrorState from '../components/ui/ErrorState';
 import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PageHeader from '../components/ui/PageHeader';
-import { fetchUserPosts } from '../utils/api';
-import { fullDate, newestFirst, parseKeywords, plural, timeAgo } from '../utils/format';
+import { fetchPostStats, fetchUserPosts } from '../utils/api';
+import { fullDate, parseKeywords, plural, timeAgo } from '../utils/format';
 import styles from './Dashboard.module.css';
-
-const total = (posts, field) => posts.reduce((sum, post) => sum + post[field].length, 0);
 
 function PostRow({ post, actions }) {
     const [editing, setEditing] = useState(false);
@@ -58,8 +56,14 @@ function PostRow({ post, actions }) {
 export default function Dashboard() {
     const { state } = useContext(AuthContext);
     const userId = state.user._id;
-    const load = useCallback(async () => (await fetchUserPosts(userId)).sort(newestFirst), [userId]);
-    const { posts, status, reload, actions } = usePosts(load);
+    const load = useCallback((skip) => fetchUserPosts(skip, userId), [userId]);
+    const { posts, status, reload, hasMore, loadMore, loadingMore, actions } = usePosts(load);
+    const [stats, setStats] = useState(null);
+
+    // The totals cover every post, not just the ones loaded so far. Fetched again after a delete.
+    useEffect(() => {
+        if (status === 'ready') fetchPostStats().then(setStats).catch(err => console.error('Error loading totals:', err));
+    }, [status, posts.length]);
 
     return (
         <>
@@ -74,12 +78,15 @@ export default function Dashboard() {
             )}
             {status === 'ready' && posts.length > 0 && (
                 <>
-                    <p className={styles.summary}>
-                        {plural(posts.length, 'post')} with {plural(total(posts, 'likes'), 'like')} and {plural(total(posts, 'comments'), 'comment')}
-                    </p>
+                    {stats && (
+                        <p className={styles.summary}>
+                            {plural(stats.posts, 'post')} with {plural(stats.likes, 'like')} and {plural(stats.comments, 'comment')}
+                        </p>
+                    )}
                     <ul className={styles.list}>
                         {posts.map(post => <PostRow key={post._id} post={post} actions={actions} />)}
                     </ul>
+                    {hasMore && <p className="load-more"><Button variant="secondary" loading={loadingMore} onClick={loadMore}>Show more posts</Button></p>}
                 </>
             )}
         </>

@@ -1,8 +1,10 @@
-import { useCallback, useContext, useEffect, useState } from 'react';
+import { useCallback, useContext, useState } from 'react';
 import { toast } from 'react-toastify';
 import { SearchX, Trash2 } from 'lucide-react';
 import AuthContext from '../context/AuthContext';
 import { usePeople } from '../context/PeopleContext';
+import useDebounced from '../hooks/useDebounced';
+import usePagedList from '../hooks/usePagedList';
 import Badge from '../components/ui/Badge';
 import Button from '../components/ui/Button';
 import ConfirmDialog from '../components/ui/ConfirmDialog';
@@ -12,7 +14,7 @@ import LoadingSkeleton from '../components/ui/LoadingSkeleton';
 import PageHeader from '../components/ui/PageHeader';
 import SearchInput from '../components/ui/SearchInput';
 import UserAvatar from '../components/ui/UserAvatar';
-import { api, getErrorMessage } from '../utils/api';
+import { api, fetchUsers, getErrorMessage } from '../utils/api';
 import { plural } from '../utils/format';
 import styles from './ListUsers.module.css';
 
@@ -21,28 +23,20 @@ const ROLE_TONES = { admin: 'primary', moderator: 'info' };
 
 export default function ListUsers() {
     const { state } = useContext(AuthContext);
-    const { profileOf, reload: reloadPeople } = usePeople();
-    const [users, setUsers] = useState([]);
-    const [status, setStatus] = useState('loading');
+    const { reload: reloadMyProfile } = usePeople();
+    const [total, setTotal] = useState(0);
     const [search, setSearch] = useState('');
     const [action, setAction] = useState(null); // { type: 'role' | 'remove', user, role }
     const [busy, setBusy] = useState(false);
     const isAdmin = state.user.role === 'admin';
 
-    const loadUsers = useCallback(async () => {
-        setStatus('loading');
-        try {
-            setUsers((await api.get('/api/user/list')).data);
-            setStatus('ready');
-        } catch (err) {
-            console.error('Error fetching users:', err);
-            setStatus('error');
-        }
-    }, []);
-
-    useEffect(() => {
-        loadUsers();
-    }, [loadUsers]);
+    const term = useDebounced(search.trim());
+    const load = useCallback(async (skip) => {
+        const page = await fetchUsers(skip, { q: term });
+        setTotal(page.total);
+        return page.users;
+    }, [term]);
+    const { items: users, setItems: setUsers, status, reload, hasMore, loadMore, loadingMore } = usePagedList(load);
 
     const handleConfirm = async () => {
         const { type, user, role } = action;
@@ -50,13 +44,14 @@ export default function ListUsers() {
         try {
             if (type === 'role') {
                 const response = await api.put(`/api/user/role/${user._id}`, { role });
-                setUsers(list => list.map(u => (u._id === user._id ? response.data : u)));
+                setUsers(list => list.map(u => (u._id === user._id ? { ...u, role: response.data.role } : u)));
                 toast.success(`${user.email} is now ${role}.`);
             } else {
                 await api.delete(`/api/user/deleteUser/${user._id}`);
                 setUsers(list => list.filter(u => u._id !== user._id));
                 toast.success(`${user.email} was removed.`);
-                reloadPeople();
+                setTotal(count => count - 1);
+                reloadMyProfile(); // in case you followed each other
             }
         } catch (err) {
             toast.error(getErrorMessage(err, 'Could not save the change.'));
@@ -65,27 +60,24 @@ export default function ListUsers() {
         setAction(null);
     };
 
-    const term = search.trim().toLowerCase();
-    const results = users.filter(u => [u.email, u.role, profileOf(u._id)?.userName].some(text => text?.toLowerCase().includes(term)));
-
     return (
         <>
             <PageHeader title="User Management"
                 description={isAdmin ? 'Change roles and remove accounts.' : 'View accounts and roles. Only admins can make changes.'} />
-            <SearchInput label="Search by name, email or role" value={search} onChange={setSearch} />
+            <SearchInput label={isAdmin ? 'Search by name, email or role' : 'Search by name or role'} value={search} onChange={setSearch} />
             {status === 'loading' && <LoadingSkeleton lines={1} />}
-            {status === 'error' && <ErrorState title="Couldn't load users" message="Check your connection and try again." onRetry={loadUsers} />}
-            {status === 'ready' && results.length === 0 && <EmptyState icon={SearchX} title="No users found">Try a different name or email.</EmptyState>}
-            {status === 'ready' && results.length > 0 && (
+            {status === 'error' && <ErrorState title="Couldn't load users" message="Check your connection and try again." onRetry={reload} />}
+            {status === 'ready' && users.length === 0 && <EmptyState icon={SearchX} title="No users found">Try a different name or email.</EmptyState>}
+            {status === 'ready' && users.length > 0 && (
                 <>
-                    <p className={styles.count}>{plural(results.length, 'user')}</p>
+                    <p className={styles.count}>{plural(total, 'user')}</p>
                     <table className={styles.table}>
                         <thead>
                             <tr><th scope="col">User</th><th scope="col">Role</th>{isAdmin && <th scope="col"><span className="sr-only">Actions</span></th>}</tr>
                         </thead>
                         <tbody>
-                            {results.map(user => {
-                                const profile = profileOf(user._id);
+                            {users.map(user => {
+                                const { profile } = user;
                                 const isSelf = user._id === state.user._id;
                                 return (
                                     <tr key={user._id}>
@@ -119,6 +111,7 @@ export default function ListUsers() {
                             })}
                         </tbody>
                     </table>
+                    {hasMore && <p className="load-more"><Button variant="secondary" loading={loadingMore} onClick={loadMore}>Show more users</Button></p>}
                 </>
             )}
             {action?.type === 'role' && (

@@ -33,7 +33,7 @@ const limiter = ({ error, ...options }) =>
   });
 
 // limits: numbers per window, so tests can lower them
-export const createRateLimits = ({ login = 10, auth = 100, register = 10, api = 1000 } = {}) => ({
+export const createRateLimits = ({ login = 10, auth = 100, register = 10, registerEmail = 3, api = 1000 } = {}) => ({
   // Failed logins per account and address. Successful logins don't count.
   loginFailures: limiter({
     windowMs: 15 * 60 * 1000,
@@ -44,7 +44,15 @@ export const createRateLimits = ({ login = 10, auth = 100, register = 10, api = 
   }),
   // All login attempts from one address, whatever the email
   authPerIp: limiter({ windowMs: 15 * 60 * 1000, limit: auth, error: "Too many attempts. Please wait a few minutes and try again." }),
-  register: limiter({ windowMs: 60 * 60 * 1000, limit: register, error: "Too many accounts created. Please try again later." }),
+  register: limiter({ windowMs: 60 * 60 * 1000, limit: register, error: "Too many sign-ups. Please try again later." }),
+  // Emails sent to one address, so sign-up can't be used to flood somebody's inbox.
+  // Runs after validation, when the address is already in its normalised form.
+  registerEmail: limiter({
+    windowMs: 60 * 60 * 1000,
+    limit: registerEmail,
+    keyGenerator: (req) => String(req.body?.email || ""),
+    error: "We already sent several emails to this address. Please check your inbox, or try again in an hour.",
+  }),
   api: limiter({ windowMs: 15 * 60 * 1000, limit: api, error: "Too many requests. Please slow down." }),
 });
 

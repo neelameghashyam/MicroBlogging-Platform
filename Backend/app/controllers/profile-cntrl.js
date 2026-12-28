@@ -1,7 +1,8 @@
+import mongoose from "mongoose";
 import Profile from "../models/profile-model.js";
 import { validationResult } from "express-validator";
 import { saveMedia, removeMedia, MediaError } from "../services/media.js";
-import { serverError } from "../utils/http.js";
+import { paging, searchTerm, serverError } from "../utils/http.js";
 
 const profileCntrl = {};
 
@@ -130,11 +131,35 @@ profileCntrl.unfollow = async (req, res) => {
   }
 };
 
-// Get All Profiles Except Current User
+const validIds = (ids) => ids.filter((id) => /^[a-f0-9]{24}$/i.test(id));
+
+// One page of everyone else's profiles. ?q= searches name and bio.
+// ?relation=followers|following|suggested limits it to your followers, the people you follow,
+// or the people you don't follow yet.
 profileCntrl.Allprofiles = async (req, res) => {
   try {
-    const profiles = await Profile.find({ user: { $ne: req.userID } }).sort({ createdAt: 1 });
+    const { relation, q } = req.query;
+    const and = [{ user: { $ne: req.userID } }];
+    if (["followers", "following", "suggested"].includes(relation)) {
+      const me = await Profile.findOne({ user: req.userID }).select("followers following").lean();
+      const ids = validIds((relation === "followers" ? me?.followers : me?.following) || []);
+      and.push({ user: relation === "suggested" ? { $nin: ids } : { $in: ids } });
+    }
+    const term = searchTerm(q);
+    if (term) and.push({ $or: [{ userName: term }, { bio: term }] });
+    const { skip, limit } = paging(req.query);
+    const profiles = await Profile.find({ $and: and }).sort({ createdAt: 1, _id: 1 }).skip(skip).limit(limit);
     res.status(200).json(profiles);
+  } catch (err) {
+    serverError(res, err);
+  }
+};
+
+// Names and pictures for up to 100 user ids (?ids=a,b,c), to show next to posts and comments
+profileCntrl.lookup = async (req, res) => {
+  try {
+    const ids = validIds(String(req.query.ids || "").split(",")).slice(0, 100).map((id) => new mongoose.Types.ObjectId(id));
+    res.status(200).json(await Profile.find({ user: { $in: ids } }).select("-_id user userName file").lean());
   } catch (err) {
     serverError(res, err);
   }

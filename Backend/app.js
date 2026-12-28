@@ -9,7 +9,7 @@ import profileCntrl from "./app/controllers/profile-cntrl.js";
 import postCntrl from "./app/controllers/posts-cntrl.js";
 import mediaCntrl from "./app/controllers/media-cntrl.js";
 import devCntrl from "./app/controllers/dev-cntrl.js";
-import { userRegisterSchema, userLoginSchema, userResetPassSchema, userRoleSchema } from "./app/validators/user-validation.js";
+import { userRegisterSchema, userLoginSchema, userResetPassSchema, userRoleSchema, userVerifySchema } from "./app/validators/user-validation.js";
 import proflieSchema from "./app/validators/Profile-Validation.js";
 import { postSchemaValidation, commentSchemaValidation } from "./app/validators/post-validation.js";
 import authenticateUser from "./app/middlewares/authentication.js";
@@ -28,7 +28,7 @@ export const createApp = (options = {}) => {
   // Security headers. Pictures are loaded by the frontend on another port of the same site.
   app.use(helmet({ crossOriginResourcePolicy: { policy: "same-site" } }));
   // Only the frontend's own address may call the API from a browser, with the session cookie
-  app.use(cors({ origin: env.corsOrigins, credentials: true }));
+  app.use(cors({ origin: env.corsOrigins, credentials: true, exposedHeaders: ["X-Total-Count"] }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
   app.use(requireAjaxHeader);
@@ -42,10 +42,12 @@ export const createApp = (options = {}) => {
   app.use("/api", limits.api);
 
   // User routes
-  app.post("/api/user/register", limits.register, checkSchema(userRegisterSchema), userCtrl.register);
+  app.post("/api/user/register", limits.register, checkSchema(userRegisterSchema), limits.registerEmail, userCtrl.register);
+  app.post("/api/user/verify", limits.authPerIp, limits.loginFailures, checkSchema(userVerifySchema), userCtrl.verify);
   app.post("/api/user/login", limits.authPerIp, limits.loginFailures, checkSchema(userLoginSchema), userCtrl.login);
   app.post("/api/user/logout", userCtrl.logout);
   app.put("/api/user/reset", authenticateUser, limits.loginFailures, checkSchema(userResetPassSchema), userCtrl.resetPassword);
+  app.get("/api/user/session", userCtrl.session);
   app.get("/api/user/account", authenticateUser, userCtrl.account);
   app.get("/api/user/list", authenticateUser, authorization(["admin", "moderator"]), userCtrl.allUsers);
   app.delete("/api/user/deleteUser/:id", authenticateUser, authorization(["admin"]), validId("id"), userCtrl.destroy);
@@ -58,6 +60,7 @@ export const createApp = (options = {}) => {
   app.put("/api/profile/follow/:id", authenticateUser, validId("id"), profileCntrl.follow);
   app.put("/api/profile/unfollow/:id", authenticateUser, validId("id"), profileCntrl.unfollow);
   app.get("/api/profiles", authenticateUser, profileCntrl.Allprofiles);
+  app.get("/api/profiles/lookup", authenticateUser, profileCntrl.lookup);
 
   // Post routes
   app.post("/api/post/create", authenticateUser, upload.single("file"), checkSchema(postSchemaValidation), postCntrl.create);
@@ -66,6 +69,7 @@ export const createApp = (options = {}) => {
   app.get("/api/post/get-posts/:id", authenticateUser, validId("id"), postCntrl.getPostsOfUser);
   app.get("/api/post/all-posts", authenticateUser, postCntrl.allPosts);
   app.get("/api/post/feed", authenticateUser, postCntrl.feed);
+  app.get("/api/post/stats", authenticateUser, postCntrl.stats);
   app.get("/api/post/topics", authenticateUser, postCntrl.topics);
   app.put("/api/post/comments/:id", authenticateUser, validId("id"), checkSchema(commentSchemaValidation), postCntrl.comment);
   app.put("/api/post/remove-comment/:id", authenticateUser, validId("id", "postId"), postCntrl.deleteComment);

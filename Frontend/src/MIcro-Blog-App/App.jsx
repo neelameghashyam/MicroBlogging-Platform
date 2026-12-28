@@ -2,13 +2,12 @@ import 'react-toastify/dist/ReactToastify.css';
 import '@fontsource-variable/inter';
 import './styles/tokens.css';
 import './styles/base.css';
-import { useContext } from 'react';
+import { lazy, Suspense, useContext } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import AuthContext from './context/AuthContext';
 import AuthorizRoute from './components/AuthorizeRoute';
 import PrivateRoute from './components/PrivateRoute';
-import UserSwitcher from './components/UserSwitcher';
 import AppLayout from './components/layout/AppLayout';
 import AllPosts from './pages/AllPosts';
 import AllProfiles from './pages/AllProfiles';
@@ -22,6 +21,10 @@ import Profile from './pages/Profile';
 import ProfileCreation from './pages/ProfileCreation';
 import Register from './pages/Register';
 import ResetPassword from './pages/ResetPassword';
+import VerifyEmail from './pages/VerifyEmail';
+
+// Only exists in development: production builds leave the file out completely
+const UserSwitcher = import.meta.env.DEV ? lazy(() => import('./components/UserSwitcher')) : null;
 
 function App() {
     const { state } = useContext(AuthContext);
@@ -31,6 +34,7 @@ function App() {
             <Routes>
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />
+                <Route path="/verify-email" element={<VerifyEmail />} />
                 <Route path="/forbidden" element={<Forbidden />} />
 
                 <Route element={<PrivateRoute><AppLayout /></PrivateRoute>}>
@@ -53,7 +57,7 @@ function App() {
             </Routes>
 
             <ToastContainer position="top-center" autoClose={3000} hideProgressBar />
-            {process.env.NODE_ENV === 'development' && <UserSwitcher currentUserId={state.user?._id} />}
+            {UserSwitcher && <Suspense fallback={null}><UserSwitcher currentUserId={state.user?._id} /></Suspense>}
         </>
     );
 }

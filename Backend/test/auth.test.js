@@ -2,13 +2,14 @@ import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { useTestDb, makeApp, client, register, login, signUp, PASSWORD } from "./helpers.js";
-import { checkEnv } from "../config/env.js";
+import { useTestDb, makeApp, createUser, emailedToken, outbox, register, login, signUp, verify, PASSWORD } from "./helpers.js";
+import env, { checkEnv } from "../config/env.js";
 import User from "../app/models/user-model.js";
 import Profile from "../app/models/profile-model.js";
 import Post from "../app/models/post-model.js";
+import PendingUser from "../app/models/pending-user-model.js";
 
-useTestDb("auth");
+await useTestDb("auth");
 const app = makeApp();
 let admin, mod, user;
 
@@ -25,10 +26,69 @@ describe("registration", () => {
     assert.equal(user.role, "user");
   });
 
-  it("refuses a duplicate email, also with different case", async () => {
-    const res = await register(app, "USER@test.dev");
-    assert.equal(res.status, 400);
-    assert.equal(res.body.errors[0].msg, "email already exists");
+  it("answers the same for a new and a registered email, and tells only the inbox", async () => {
+    const fresh = await register(app, "brand-new@test.dev");
+    const taken = await register(app, "USER@test.dev");
+    assert.equal(fresh.status, 202);
+    assert.equal(taken.status, 202);
+    assert.deepEqual(fresh.body, taken.body);
+    assert.match(outbox.filter((m) => m.to === "user@test.dev").at(-1).subject, /already have/);
+    assert.equal(await PendingUser.countDocuments({ email: "user@test.dev" }), 0);
+  });
+
+  it("creates the account only after the emailed link is opened with the right password", async () => {
+    await register(app, "careful@test.dev");
+    const token = emailedToken("careful@test.dev");
+    assert.equal(await User.countDocuments({ email: "careful@test.dev" }), 0);
+    assert.equal((await request(app).post("/api/user/login").send({ email: "careful@test.dev", password: PASSWORD })).status, 401);
+    assert.equal((await verify(app, "x".repeat(43))).status, 400);
+    assert.equal((await verify(app, token, "Wrong@1234")).status, 401);
+    assert.equal((await verify(app, { $ne: null })).status, 400);
+
+    const done = await verify(app, token);
+    assert.equal(done.status, 201);
+    assert.match(done.headers["set-cookie"].join(";"), /token=.*HttpOnly/i);
+    assert.equal((await verify(app, token)).status, 400); // works once
+  });
+
+  it("doesn't let a stranger's sign-up take over or block somebody's address", async () => {
+    await register(app, "victim@test.dev", "Stranger@1234");
+    const strangers = emailedToken("victim@test.dev");
+    await register(app, "victim@test.dev");
+    const own = emailedToken("victim@test.dev");
+    assert.equal((await verify(app, strangers)).status, 401); // the owner's password doesn't match
+    assert.equal((await verify(app, own)).status, 201);
+    assert.equal((await verify(app, strangers, "Stranger@1234")).status, 400); // no longer usable
+  });
+
+  it("refuses expired links and never stores the token itself", async () => {
+    await register(app, "late@test.dev");
+    const token = emailedToken("late@test.dev");
+    const pending = await PendingUser.findOne({ email: "late@test.dev" });
+    assert.notEqual(pending.tokenHash, token);
+    pending.expiresAt = new Date(Date.now() - 1000);
+    await pending.save();
+    assert.equal((await verify(app, token)).status, 400);
+  });
+
+  it("limits how many emails one address can be sent", async () => {
+    const limited = makeApp({ register: 100, registerEmail: 2 });
+    const codes = [];
+    for (let i = 0; i < 3; i++) codes.push((await register(limited, "flooded@test.dev")).status);
+    assert.deepEqual(codes, [202, 202, 429]);
+    assert.equal((await register(limited, "someone-else@test.dev")).status, 202);
+  });
+
+  it("creates accounts straight away when confirmation is switched off", async () => {
+    env.emailVerification = false;
+    try {
+      assert.equal((await register(app, "direct@test.dev")).status, 201);
+      const again = await register(app, "direct@test.dev");
+      assert.equal(again.status, 400);
+      assert.equal(again.body.errors[0].msg, "email already exists");
+    } finally {
+      env.emailVerification = true;
+    }
   });
 
   it("refuses weak and over-long passwords", async () => {
@@ -37,8 +97,7 @@ describe("registration", () => {
   });
 
   it("never returns the password hash", async () => {
-    const res = await register(app, "fresh@test.dev");
-    assert.equal(res.status, 201);
+    const res = await createUser(app, "fresh@test.dev");
     assert.equal(res.body.password, undefined);
     assert.equal(res.body.tokenVersion, undefined);
   });
@@ -74,6 +133,22 @@ describe("login and session cookie", () => {
 
   it("refuses requests without a session", async () => {
     assert.equal((await request(app).get("/api/user/account")).status, 401);
+  });
+
+  it("tells the page who is logged in without an error for visitors", async () => {
+    const visitor = await request(app).get("/api/user/session");
+    assert.equal(visitor.status, 200);
+    assert.deepEqual(visitor.body, { user: null, message: null });
+
+    const mine = await user.get("/api/user/session");
+    assert.equal(mine.body.user.email, "user@test.dev");
+    assert.equal(mine.body.user.password, undefined);
+
+    const stale = await request(app).get("/api/user/session").set("Cookie", "token=garbage");
+    assert.equal(stale.status, 200);
+    assert.equal(stale.body.user, null);
+    assert.match(stale.body.message, /expired/);
+    assert.match(stale.headers["set-cookie"].join(";"), /token=;/);
   });
 
   it("accepts a Bearer token for API clients", async () => {
@@ -142,7 +217,7 @@ describe("rate limiting", () => {
 
 describe("password change", () => {
   it("needs the current password and ends every existing session", async () => {
-    await register(app, "changer@test.dev");
+    await createUser(app, "changer@test.dev");
     const first = await login(app, "changer@test.dev");
     const second = await login(app, "changer@test.dev");
 
@@ -170,6 +245,23 @@ describe("user management", () => {
     assert.ok(full.includes("user@test.dev"));
     assert.ok(masked.includes("u***@test.dev"));
     assert.ok(!masked.includes("user@test.dev"));
+  });
+
+  it("pages and searches users, with names and a total", async () => {
+    const page = await admin.get("/api/user/list?limit=2");
+    assert.equal(page.body.length, 2);
+    assert.equal(Number(page.headers["x-total-count"]), await User.countDocuments());
+    const next = await admin.get("/api/user/list?limit=2&skip=2");
+    assert.ok(!next.body.some((u) => page.body.some((p) => p._id === u._id)));
+
+    const byName = await admin.get("/api/user/list?q=mod%20person");
+    assert.deepEqual(byName.body.map((u) => u.profile.userName), ["Mod Person"]);
+    assert.equal((await admin.get("/api/user/list?q=user@test")).body.length, 1);
+  });
+
+  it("doesn't let moderators find out masked emails by searching", async () => {
+    assert.deepEqual((await mod.get("/api/user/list?q=user@test")).body, []);
+    assert.equal((await mod.get("/api/user/list?q=user%20person")).body.length, 1);
   });
 
   it("lets moderators view but not change roles", async () => {
@@ -255,6 +347,15 @@ describe("configuration", () => {
     assert.throws(() => checkEnv({ jwtSecret: "short" }));
     assert.throws(() => checkEnv({ jwtSecret: "change-me" + "x".repeat(40) }));
     assert.doesNotThrow(() => checkEnv({ jwtSecret: "x".repeat(48) }));
+  });
+
+  it("refuses to start in production without a frontend address or a way to send email", () => {
+    const good = { jwtSecret: "x".repeat(48), nodeEnv: "production", corsOrigins: ["https://blog.example"], emailVerification: true, smtpUrl: "smtps://mail.example", mailFrom: "a@blog.example" };
+    assert.doesNotThrow(() => checkEnv(good));
+    assert.throws(() => checkEnv({ ...good, corsOrigins: [] }), /CORS_ORIGINS/);
+    assert.throws(() => checkEnv({ ...good, corsOrigins: ["*"] }), /CORS_ORIGINS/);
+    assert.throws(() => checkEnv({ ...good, smtpUrl: "" }), /SMTP_URL/);
+    assert.doesNotThrow(() => checkEnv({ ...good, smtpUrl: "", emailVerification: false }));
   });
 });
 

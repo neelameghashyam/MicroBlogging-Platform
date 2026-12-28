@@ -3,14 +3,14 @@ import Post from "../models/post-model.js";
 import Profile from "../models/profile-model.js";
 import { validationResult } from "express-validator";
 import { saveMedia, removeMedia, MediaError } from "../services/media.js";
-import { escapeRegex, paging, serverError } from "../utils/http.js";
+import { escapeRegex, paging, searchTerm, serverError } from "../utils/http.js";
 
 const POST_MEDIA = ["image", "video"];
 const toObjectId = (id) => new mongoose.Types.ObjectId(id);
 
 const postCntrl = {};
 
-// Lists posts newest first. With ?limit= the result is one page (see utils/http.js paging).
+// One page of posts, newest first (see utils/http.js paging).
 // sort=popular orders by likes + comments.
 const listPosts = async (match, query = {}) => {
     const page = paging(query);
@@ -20,7 +20,7 @@ const listPosts = async (match, query = {}) => {
         pipeline.push({ $addFields: { engagement: { $add: [{ $size: { $ifNull: ["$likes", []] } }, { $size: { $ifNull: ["$comments", []] } }] } } });
     }
     pipeline.push({ $sort: sort });
-    if (page) pipeline.push({ $skip: page.skip }, { $limit: page.limit });
+    pipeline.push({ $skip: page.skip }, { $limit: page.limit });
     pipeline.push({ $project: { engagement: 0 } });
     return Post.aggregate(pipeline);
 };
@@ -28,8 +28,8 @@ const listPosts = async (match, query = {}) => {
 // Search text (title, body, keywords or author name) and topic filters for ?q= and ?topic=
 const searchFilter = async ({ q, topic }) => {
     const and = [];
-    if (typeof q === "string" && q.trim()) {
-        const term = new RegExp(escapeRegex(q.trim().slice(0, 100)), "i");
+    const term = searchTerm(q);
+    if (term) {
         const authors = await Profile.find({ userName: term }).select("user").lean();
         and.push({ $or: [{ title: term }, { body: term }, { keywords: term }, { user: { $in: authors.map((a) => a.user) } }] });
     }
@@ -142,7 +142,7 @@ postCntrl.likes = async (req, res) => {
     }
 };
 
-// All posts. Optional: ?limit=&page= paging, ?q= search, ?topic= filter, ?sort=recent|popular
+// All posts, one page at a time. Optional: ?q= search, ?topic= filter, ?sort=recent|popular
 postCntrl.allPosts = async (req, res) => {
     try {
         res.status(200).json(await listPosts(await searchFilter(req.query), req.query));
@@ -158,6 +158,20 @@ postCntrl.feed = async (req, res) => {
         const following = (me?.following || []).filter((id) => /^[a-f0-9]{24}$/i.test(id));
         if (!following.length) return res.status(200).json([]);
         res.status(200).json(await listPosts({ user: { $in: following.map((id) => toObjectId(id)) } }, req.query));
+    } catch (err) {
+        serverError(res, err);
+    }
+};
+
+// Totals over all of the logged-in user's posts
+postCntrl.stats = async (req, res) => {
+    try {
+        const [stats] = await Post.aggregate([
+            { $match: { user: toObjectId(req.userID) } },
+            { $group: { _id: null, posts: { $sum: 1 }, likes: { $sum: { $size: { $ifNull: ["$likes", []] } } }, comments: { $sum: { $size: { $ifNull: ["$comments", []] } } } } },
+            { $project: { _id: 0 } },
+        ]);
+        res.status(200).json(stats || { posts: 0, likes: 0, comments: 0 });
     } catch (err) {
         serverError(res, err);
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePeople } from '../../context/PeopleContext';
-import { fetchTopics } from '../../utils/api';
+import { fetchPeople, fetchTopics } from '../../utils/api';
 import TrendingTopics from '../posts/TrendingTopics';
 import FollowButton from '../people/FollowButton';
 import Button from '../ui/Button';
@@ -10,7 +10,7 @@ import styles from './RightSidebar.module.css';
 
 // Each section is left out when there is no real data for it
 export default function RightSidebar() {
-    const { me, others, status, isFollowing } = usePeople();
+    const { me, status } = usePeople();
     const [topics, setTopics] = useState([]);
     const [suggestions, setSuggestions] = useState([]);
 
@@ -20,15 +20,14 @@ export default function RightSidebar() {
             .catch(err => console.error('Error loading topics:', err));
     }, []);
 
-    // Picked once, so people don't jump out of the list the moment you follow them
+    // Loaded once, so people don't jump out of the list the moment you follow them
     useEffect(() => {
-        if (status === 'ready') setSuggestions(others.filter(p => !isFollowing(p.user)).slice(0, 3).map(p => p.user));
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [status]);
+        fetchPeople(0, { relation: 'suggested' })
+            .then(people => setSuggestions(people.slice(0, 3)))
+            .catch(err => console.error('Error loading suggestions:', err));
+    }, []);
 
     if (status !== 'ready') return <aside className={styles.aside} />;
-
-    const suggested = others.filter(p => suggestions.includes(p.user));
 
     return (
         <aside className={styles.aside} aria-label="More on MicroBlog">
@@ -60,11 +59,11 @@ export default function RightSidebar() {
                 </section>
             )}
 
-            {me && suggested.length > 0 && (
+            {me && suggestions.length > 0 && (
                 <section className={styles.card}>
                     <h2>People to follow</h2>
                     <ul className={styles.suggestions}>
-                        {suggested.map(person => (
+                        {suggestions.map(person => (
                             <li key={person._id}>
                                 <UserAvatar name={person.userName} file={person.file} size={36} />
                                 <strong>{person.userName}</strong>

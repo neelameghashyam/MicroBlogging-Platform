@@ -37,5 +37,41 @@ A **Micro Blogging Platform** built with the **MERN (MongoDB, Express, React, No
 - **Security**: Includes data encryption, secure authentication, and protection against vulnerabilities (e.g., XSS, CSRF).
 - **Data Management**: MongoDB efficiently handles data storage for users, posts, and comments.
 
+## 🚀 Running it locally
+
+You need Node.js 22.13 or newer and MongoDB running on port 27017.
+
+```bash
+cd Backend
+npm install
+cp .env.example .env     # then fill in JWT_SECRET, see the comments in the file
+npm run dev              # API on http://localhost:4999
+
+cd ../Frontend           # in a second terminal
+npm install
+npm start                # app on http://localhost:3000
+```
+
+New accounts have to confirm their email address. Without a mail server, the email with the link is **printed in the backend terminal**. Set `EMAIL_VERIFICATION=off` in `Backend/.env` to skip this step. The first account becomes the admin.
+
+Run the tests with `npm test` in either folder. The backend tests need MongoDB and use their own databases, which are deleted afterwards.
+
+## 🌍 Deploying
+
+The API refuses to start in production until the required settings are there. All of them are explained in [Backend/.env.example](Backend/.env.example).
+
+| Setting | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `JWT_SECRET` | A new random value, not the one used locally |
+| `MONGO_URL` | Address of the database, with a username and password |
+| `CORS_ORIGINS` | Address of the frontend, for example `https://blog.example.com` |
+| `SMTP_URL`, `MAIL_FROM` | Mail server for confirmation emails |
+| `TRUST_PROXY` | `1` when the API runs behind one proxy such as nginx |
+
+- Serve both the frontend and the API over **HTTPS**: the login cookie is not sent otherwise.
+- Host them on the **same site**, for example `blog.example.com` and `api.example.com`, or both on one address. Browsers don't send the login cookie between unrelated domains.
+- Build the frontend with `VITE_API_URL` set to the address of the API, for example `VITE_API_URL=https://api.example.com npm run build`, and serve `Frontend/build`. Unknown paths must answer with `index.html`.
+
 ## 📧 Contact
 For inquiries, reach out to **Neelameghashyam Raya** at [rayaneelameghashyam@gmail.com](mailto:rayaneelameghashyam@gmail.com).

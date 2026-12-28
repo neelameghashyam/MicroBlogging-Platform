@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { usePeople } from '../../context/PeopleContext';
+import { usePerson } from '../../context/PeopleContext';
 import { fullDate, timeAgo } from '../../utils/format';
 import UserAvatar from '../ui/UserAvatar';
 import styles from './CommentSection.module.css';
 
 export default function CommentItem({ comment, canDelete, onDelete }) {
-    const { profileOf, nameOf } = usePeople();
+    const { name, file } = usePerson(comment.user);
     const [deleting, setDeleting] = useState(false);
-    const name = nameOf(comment.user);
 
     const handleDelete = async () => {
         setDeleting(true);
@@ -17,7 +16,7 @@ export default function CommentItem({ comment, canDelete, onDelete }) {
 
     return (
         <li className={styles.comment}>
-            <UserAvatar name={name} file={profileOf(comment.user)?.file} size={32} />
+            <UserAvatar name={name} file={file} size={32} />
             <div className={styles.text}>
                 <div className={styles.meta}>
                     <strong>{name}</strong>
