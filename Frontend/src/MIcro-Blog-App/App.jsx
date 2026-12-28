@@ -6,6 +6,7 @@ import { lazy, Suspense, useContext } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import AuthContext from './context/AuthContext';
+import useTheme from './hooks/useTheme';
 import AuthorizRoute from './components/AuthorizeRoute';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './components/layout/AppLayout';
@@ -16,11 +17,14 @@ import Forbidden from './pages/Forbidden';
 import ListUsers from './pages/ListUsers';
 import Login from './pages/Login';
 import MyFeed from './pages/MyFeed';
+import Person from './pages/Person';
 import PostCreation from './pages/PostCreation';
+import PostPage from './pages/PostPage';
 import Profile from './pages/Profile';
 import ProfileCreation from './pages/ProfileCreation';
 import Register from './pages/Register';
 import ResetPassword from './pages/ResetPassword';
+import SavedPosts from './pages/SavedPosts';
 import VerifyEmail from './pages/VerifyEmail';
 
 // Only exists in development: production builds leave the file out completely
@@ -28,6 +32,7 @@ const UserSwitcher = import.meta.env.DEV ? lazy(() => import('./components/UserS
 
 function App() {
     const { state } = useContext(AuthContext);
+    const { theme } = useTheme();
 
     return (
         <>
@@ -41,6 +46,9 @@ function App() {
                     <Route path="/my-feed" element={<MyFeed />} />
                     <Route path="/allPosts" element={<AllPosts />} />
                     <Route path="/allProfiles" element={<AllProfiles />} />
+                    <Route path="/people/:id" element={<Person />} />
+                    <Route path="/post/:id" element={<PostPage />} />
+                    <Route path="/saved" element={<SavedPosts />} />
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/profile-creation" element={<ProfileCreation />} />
                     <Route path="/post-creation" element={<PostCreation />} />
@@ -56,7 +64,7 @@ function App() {
                 <Route path="*" element={<Navigate to="/my-feed" replace />} />
             </Routes>
 
-            <ToastContainer position="top-center" autoClose={3000} hideProgressBar />
+            <ToastContainer theme={theme} position="top-center" autoClose={3000} hideProgressBar />
             {UserSwitcher && <Suspense fallback={null}><UserSwitcher currentUserId={state.user?._id} /></Suspense>}
         </>
     );

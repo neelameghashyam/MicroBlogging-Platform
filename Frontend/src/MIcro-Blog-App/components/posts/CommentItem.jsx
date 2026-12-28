@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { usePerson } from '../../context/PeopleContext';
 import { fullDate, timeAgo } from '../../utils/format';
+import PersonLink from '../people/PersonLink';
 import UserAvatar from '../ui/UserAvatar';
 import styles from './CommentSection.module.css';
 
@@ -16,10 +17,10 @@ export default function CommentItem({ comment, canDelete, onDelete }) {
 
     return (
         <li className={styles.comment}>
-            <UserAvatar name={name} file={file} size={32} />
+            <PersonLink id={comment.user} decorative><UserAvatar name={name} file={file} size={32} /></PersonLink>
             <div className={styles.text}>
                 <div className={styles.meta}>
-                    <strong>{name}</strong>
+                    <strong><PersonLink id={comment.user}>{name}</PersonLink></strong>
                     <time dateTime={comment.createdAt} title={fullDate(comment.createdAt)}>{timeAgo(comment.createdAt)}</time>
                 </div>
                 <p>{comment.body}</p>

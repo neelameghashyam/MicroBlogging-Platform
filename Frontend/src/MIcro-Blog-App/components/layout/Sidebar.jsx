@@ -5,6 +5,7 @@ import AuthContext from '../../context/AuthContext';
 import { usePeople } from '../../context/PeopleContext';
 import UserAvatar from '../ui/UserAvatar';
 import Brand from './Brand';
+import ThemeButton from './ThemeButton';
 import { navItemsFor } from './navItems';
 import styles from './Sidebar.module.css';
 
@@ -30,6 +31,7 @@ export default function Sidebar() {
                     <strong>{name}</strong>
                     <span>{state.user.role}</span>
                 </div>
+                <ThemeButton className={styles.theme} />
                 <button type="button" className={styles.logout} aria-label="Log out" title="Log out" onClick={handleLogout}>
                     <LogOut size={18} aria-hidden="true" />
                 </button>

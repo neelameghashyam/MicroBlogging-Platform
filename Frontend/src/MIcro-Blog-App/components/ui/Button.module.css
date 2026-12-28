@@ -27,7 +27,7 @@
 }
 
 .primary {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary);
 }
 
@@ -56,12 +56,12 @@
 }
 
 .danger {
-  color: #fff;
+  color: var(--color-on-danger);
   background: var(--color-danger);
 }
 
 .danger:hover:not(:disabled) {
-  background: #b91c1c;
+  background: var(--color-danger-hover);
 }
 
 .spinner {

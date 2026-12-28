@@ -1,6 +1,6 @@
 import { useCallback, useContext, useState } from 'react';
 import { toast } from 'react-toastify';
-import { UserRound } from 'lucide-react';
+import { Pencil, UserRound } from 'lucide-react';
 import AuthContext from '../context/AuthContext';
 import { usePeople } from '../context/PeopleContext';
 import usePosts from '../hooks/usePosts';
@@ -66,7 +66,7 @@ export default function Profile() {
     const { followers = [], following = [] } = me;
     return (
         <>
-            <ProfileHeader profile={me} onEdit={() => setEditing(true)} />
+            <ProfileHeader profile={me} action={<Button variant="secondary" size="sm" icon={Pencil} onClick={() => setEditing(true)}>Edit profile</Button>} />
             <Tabs label="Profile sections" value={tab} onChange={setTab} options={[
                 { value: 'posts', label: 'Posts' },
                 { value: 'followers', label: `Followers ${followers.length}` },

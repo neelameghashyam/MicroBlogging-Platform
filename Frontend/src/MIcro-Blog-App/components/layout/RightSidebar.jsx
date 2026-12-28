@@ -4,6 +4,7 @@ import { usePeople } from '../../context/PeopleContext';
 import { fetchPeople, fetchTopics } from '../../utils/api';
 import TrendingTopics from '../posts/TrendingTopics';
 import FollowButton from '../people/FollowButton';
+import PersonLink from '../people/PersonLink';
 import Button from '../ui/Button';
 import UserAvatar from '../ui/UserAvatar';
 import styles from './RightSidebar.module.css';
@@ -65,8 +66,8 @@ export default function RightSidebar() {
                     <ul className={styles.suggestions}>
                         {suggestions.map(person => (
                             <li key={person._id}>
-                                <UserAvatar name={person.userName} file={person.file} size={36} />
-                                <strong>{person.userName}</strong>
+                                <PersonLink id={person.user} decorative><UserAvatar name={person.userName} file={person.file} size={36} /></PersonLink>
+                                <strong><PersonLink id={person.user}>{person.userName}</PersonLink></strong>
                                 <FollowButton userId={person.user} name={person.userName} />
                             </li>
                         ))}

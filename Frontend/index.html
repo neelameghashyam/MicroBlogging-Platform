@@ -8,6 +8,15 @@
     <meta name="description" content="Share posts, follow people and join the conversation on MicroBlog." />
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
+    <script>
+      // Before the first paint, so dark mode doesn't flash white. Same rule as hooks/useTheme.js.
+      (function () {
+        var theme;
+        try { theme = localStorage.getItem('theme'); } catch (e) {}
+        if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
     <title>MicroBlog</title>
   </head>
   <body>

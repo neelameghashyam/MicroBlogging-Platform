@@ -36,7 +36,7 @@
   display: -webkit-box;
   flex: 1;
   overflow: hidden;
-  color: #475569;
+  color: var(--color-text-soft);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;

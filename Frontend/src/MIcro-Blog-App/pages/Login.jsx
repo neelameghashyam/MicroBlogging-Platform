@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import AuthContext from '../context/AuthContext';
 import AuthLayout from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
@@ -8,6 +8,7 @@ import styles from '../components/auth/AuthForm.module.css';
 
 export default function Login() {
     const { handleLogin } = useContext(AuthContext);
+    const from = useLocation().state?.from;
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [message, setMessage] = useState('');
@@ -21,7 +22,7 @@ export default function Login() {
         }
         setMessage('');
         setSaving(true);
-        const result = await handleLogin({ email, password });
+        const result = await handleLogin({ email, password }, from);
         setSaving(false);
         if (!result.ok) setMessage(result.message);
     };

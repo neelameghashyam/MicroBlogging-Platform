@@ -105,7 +105,8 @@ function AuthProvider(props) {
         }
     };
 
-    const handleLogin = async (formData) => {
+    // from: the page to open afterwards, see PrivateRoute
+    const handleLogin = async (formData, from) => {
         try {
             await axios.post('/api/user/login', formData);
 
@@ -115,7 +116,7 @@ function AuthProvider(props) {
 
             try {
                 const profileResponse = await axios.get(`/api/profile/get/${userResponse.data._id}`);
-                navigate(profileResponse.data ? '/profile' : '/profile-creation');
+                navigate(profileResponse.data ? from || '/profile' : '/profile-creation');
             } catch (err) {
                 navigate('/profile-creation');
             }

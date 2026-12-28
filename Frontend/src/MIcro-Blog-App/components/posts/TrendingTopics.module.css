@@ -26,5 +26,5 @@
 
 .topics span {
   font-size: var(--text-xs);
-  color: #475569;
+  color: var(--color-text-soft);
 }
