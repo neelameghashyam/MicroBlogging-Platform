@@ -21,18 +21,21 @@ A **Micro Blogging Platform** built with the **MERN (MongoDB, Express, React, No
 
 ### 🧑‍💼 User Profile
 - **Profile Management**: Create or update profiles with username, bio, and profile picture.
-- **View Profiles**: View your own or other users’ profiles and posts.
+- **View Profiles**: View your own or other users’ profiles and posts. Names and pictures link to them.
 
 ### ✍️ Posting & Interaction
 - **Create Posts**: Post short text-based content with optional media (images/videos).
 - **Edit/Delete Posts**: Modify or remove your posts; Admins and Moderators can manage all posts.
 - **Engage**: Like and comment on posts, with like/comment counters displayed.
+- **Share**: Every post has its own page and a button that copies the link.
+- **Save**: Bookmark posts to find them on the Saved Posts page. Only you can see them.
 
 ### 👥 Follow System
 - **Following**: Follow users to see their posts in your feed.
 - **Followers**: View who follows you and whom you follow.
 
 ### 🖥️ Additional Features
+- **Dark Mode**: Follows your device until you choose light or dark yourself.
 - **Responsive Design**: Optimized for mobile, tablet, and desktop.
 - **Security**: Includes data encryption, secure authentication, and protection against vulnerabilities (e.g., XSS, CSRF).
 - **Data Management**: MongoDB efficiently handles data storage for users, posts, and comments.

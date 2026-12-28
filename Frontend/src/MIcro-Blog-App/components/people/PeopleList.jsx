@@ -7,6 +7,7 @@ import ErrorState from '../ui/ErrorState';
 import LoadingSkeleton from '../ui/LoadingSkeleton';
 import UserAvatar from '../ui/UserAvatar';
 import FollowButton from './FollowButton';
+import PersonLink from './PersonLink';
 import styles from './PeopleList.module.css';
 
 // relation: 'followers' or 'following' of the logged-in user
@@ -23,9 +24,9 @@ export default function PeopleList({ relation, emptyTitle, emptyAction }) {
             <ul className={styles.list}>
                 {people.map(person => (
                     <li key={person._id}>
-                        <UserAvatar name={person.userName} file={person.file} />
+                        <PersonLink id={person.user} decorative><UserAvatar name={person.userName} file={person.file} /></PersonLink>
                         <div className={styles.text}>
-                            <strong>{person.userName}</strong>
+                            <strong><PersonLink id={person.user}>{person.userName}</PersonLink></strong>
                             {person.bio && <span>{person.bio}</span>}
                         </div>
                         <FollowButton userId={person.user} name={person.userName} />

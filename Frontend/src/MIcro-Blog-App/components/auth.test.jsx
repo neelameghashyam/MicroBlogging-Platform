@@ -45,6 +45,7 @@ const renderAt = (path) =>
                     <Route path="/register" element={<Register />} />
                     <Route path="/verify-email" element={<VerifyEmail />} />
                     <Route path="/private" element={<PrivateRoute><p>private page</p></PrivateRoute>} />
+                    <Route path="/post/:id" element={<PrivateRoute><p>post page</p></PrivateRoute>} />
                     <Route path="/profile" element={<p>profile page</p>} />
                     <Route path="/profile-creation" element={<p>profile creation page</p>} />
                 </Routes>
@@ -133,6 +134,17 @@ describe('Login page', () => {
         expect(await screen.findByText('profile page')).toBeInTheDocument();
         expect(axios.post).toHaveBeenCalledWith('/api/user/login', { email: 'a@b.c', password: 'Demo@1234' });
         expect(localStorage.getItem('token')).toBeNull();
+    });
+
+    it.each([['/post/123', 'post page'], ['/private', 'profile page']])('after logging in from %s shows the %s', async (start, page) => {
+        axios.post.mockResolvedValueOnce({ data: { message: 'Logged in' } });
+        axios.get.mockImplementation(async (url) => ({ data: url.includes('session') ? { user: null } : url.includes('account') ? USER : { userName: 'A' } }));
+        const user = userEvent.setup();
+        renderAt(start);
+        await user.type(await screen.findByLabelText('Email'), 'a@b.c');
+        await user.type(screen.getByLabelText('Password'), 'Demo@1234');
+        await user.click(screen.getByRole('button', { name: 'Log in' }));
+        expect(await screen.findByText(page)).toBeInTheDocument();
     });
 });
 

@@ -30,7 +30,7 @@
   min-height: 42px;
   padding: 0 var(--space-3);
   font-weight: 500;
-  color: #475569;
+  color: var(--color-text-soft);
   border-radius: var(--radius-control);
   transition: background-color var(--transition), color var(--transition);
 }
@@ -77,9 +77,10 @@
   text-transform: capitalize;
 }
 
+.theme,
 .logout {
   display: grid;
-  width: 36px;
+  width: 32px;
   height: 36px;
   padding: 0;
   place-items: center;
@@ -88,6 +89,15 @@
   border: 0;
   border-radius: var(--radius-control);
   transition: background-color var(--transition), color var(--transition);
+}
+
+.theme {
+  margin-right: -10px;
+}
+
+.theme:hover {
+  color: var(--color-text);
+  background: var(--color-subtle);
 }
 
 .logout:hover {
@@ -121,6 +131,10 @@
   .link {
     justify-content: center;
     padding: 0;
+  }
+
+  .theme {
+    margin-right: 0;
   }
 
   .account {

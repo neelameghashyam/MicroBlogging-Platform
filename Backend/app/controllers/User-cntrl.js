@@ -4,6 +4,7 @@ import bcryptjs from "bcryptjs";
 import User from "../models/user-model.js";
 import Profile from "../models/profile-model.js";
 import Post from "../models/post-model.js";
+import Bookmark from "../models/bookmark-model.js";
 import PendingUser from "../models/pending-user-model.js";
 import env from "../../config/env.js";
 import { AUTH_COOKIE, clearAuthCookie, findSession, setAuthCookie } from "../middlewares/authentication.js";
@@ -229,6 +230,7 @@ userCtrl.destroy = async (req, res) => {
         ]);
         await Promise.all([
             Post.deleteMany({ user: id }),
+            Bookmark.deleteMany({ $or: [{ user: user._id }, { post: { $in: posts.map((p) => p._id) } }] }),
             Post.updateMany({}, { $pull: { comments: { user: user._id }, likes: user._id } }),
             Profile.updateMany({}, { $pull: { followers: id, following: id } }),
             removeMedia(profile?.file),

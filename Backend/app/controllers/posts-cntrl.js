@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import Post from "../models/post-model.js";
+import Bookmark from "../models/bookmark-model.js";
 import Profile from "../models/profile-model.js";
 import { validationResult } from "express-validator";
 import { saveMedia, removeMedia, MediaError } from "../services/media.js";
@@ -10,9 +11,16 @@ const toObjectId = (id) => new mongoose.Types.ObjectId(id);
 
 const postCntrl = {};
 
+// Adds "saved" to each post: whether the logged-in user bookmarked it
+const withSaved = async (posts, userID) => {
+    const bookmarks = await Bookmark.find({ user: userID, post: { $in: posts.map((p) => p._id) } }).select("post").lean();
+    const saved = new Set(bookmarks.map((b) => String(b.post)));
+    return posts.map((p) => ({ ...p, saved: saved.has(String(p._id)) }));
+};
+
 // One page of posts, newest first (see utils/http.js paging).
 // sort=popular orders by likes + comments.
-const listPosts = async (match, query = {}) => {
+const listPosts = async (match, { query, userID }) => {
     const page = paging(query);
     const sort = query.sort === "popular" ? { engagement: -1, createdAt: -1, _id: -1 } : { createdAt: -1, _id: -1 };
     const pipeline = [{ $match: match }];
@@ -22,7 +30,7 @@ const listPosts = async (match, query = {}) => {
     pipeline.push({ $sort: sort });
     pipeline.push({ $skip: page.skip }, { $limit: page.limit });
     pipeline.push({ $project: { engagement: 0 } });
-    return Post.aggregate(pipeline);
+    return withSaved(await Post.aggregate(pipeline), userID);
 };
 
 // Search text (title, body, keywords or author name) and topic filters for ?q= and ?topic=
@@ -121,7 +129,7 @@ postCntrl.deletePost = async (req, res) => {
         if (!post) {
             return res.status(404).json({ error: "Post not found" });
         }
-        await removeMedia(post.file);
+        await Promise.all([removeMedia(post.file), Bookmark.deleteMany({ post: post._id })]);
         res.json(post);
     } catch (err) {
         serverError(res, err);
@@ -145,7 +153,59 @@ postCntrl.likes = async (req, res) => {
 // All posts, one page at a time. Optional: ?q= search, ?topic= filter, ?sort=recent|popular
 postCntrl.allPosts = async (req, res) => {
     try {
-        res.status(200).json(await listPosts(await searchFilter(req.query), req.query));
+        res.status(200).json(await listPosts(await searchFilter(req.query), req));
+    } catch (err) {
+        serverError(res, err);
+    }
+};
+
+// One post, for its own page
+postCntrl.getPost = async (req, res) => {
+    try {
+        const post = await Post.findById(req.params.id).lean();
+        if (!post) return res.status(404).json({ error: "Post not found" });
+        res.status(200).json((await withSaved([post], req.userID))[0]);
+    } catch (err) {
+        serverError(res, err);
+    }
+};
+
+// Save and unsave are safe to repeat
+postCntrl.save = async (req, res) => {
+    const bookmark = { user: req.userID, post: req.params.id };
+    try {
+        if (!(await Post.exists({ _id: bookmark.post }))) return res.status(404).json({ error: "Post not found" });
+        await Bookmark.updateOne(bookmark, { $setOnInsert: bookmark }, { upsert: true });
+        res.status(200).json({ saved: true });
+    } catch (err) {
+        if (err.code === 11000) return res.status(200).json({ saved: true }); // saved twice at the same moment
+        serverError(res, err);
+    }
+};
+
+postCntrl.unsave = async (req, res) => {
+    try {
+        await Bookmark.deleteOne({ user: req.userID, post: req.params.id });
+        res.status(200).json({ saved: false });
+    } catch (err) {
+        serverError(res, err);
+    }
+};
+
+// The logged-in user's own saved posts, last saved first
+postCntrl.savedPosts = async (req, res) => {
+    const { skip, limit } = paging(req.query);
+    try {
+        const posts = await Bookmark.aggregate([
+            { $match: { user: toObjectId(req.userID) } },
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $lookup: { from: Post.collection.name, localField: "post", foreignField: "_id", as: "post" } },
+            { $unwind: "$post" },
+            { $skip: skip },
+            { $limit: limit },
+            { $replaceRoot: { newRoot: "$post" } },
+        ]);
+        res.status(200).json(posts.map((p) => ({ ...p, saved: true })));
     } catch (err) {
         serverError(res, err);
     }
@@ -157,7 +217,7 @@ postCntrl.feed = async (req, res) => {
         const me = await Profile.findOne({ user: req.userID }).select("following").lean();
         const following = (me?.following || []).filter((id) => /^[a-f0-9]{24}$/i.test(id));
         if (!following.length) return res.status(200).json([]);
-        res.status(200).json(await listPosts({ user: { $in: following.map((id) => toObjectId(id)) } }, req.query));
+        res.status(200).json(await listPosts({ user: { $in: following.map((id) => toObjectId(id)) } }, req));
     } catch (err) {
         serverError(res, err);
     }
@@ -211,7 +271,7 @@ postCntrl.topics = async (req, res) => {
 // Posts of one user, newest first. An empty list when they have none.
 postCntrl.getPostsOfUser = async (req, res) => {
     try {
-        res.status(200).json(await listPosts({ user: toObjectId(req.params.id) }, req.query));
+        res.status(200).json(await listPosts({ user: toObjectId(req.params.id) }, req));
     } catch (err) {
         serverError(res, err);
     }

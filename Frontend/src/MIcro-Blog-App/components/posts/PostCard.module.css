@@ -42,11 +42,15 @@
   overflow-wrap: anywhere;
 }
 
+.title a:hover {
+  text-decoration: underline;
+}
+
 .body {
   margin-top: var(--space-1);
   font-size: 0.9375rem;
   line-height: 1.6;
-  color: #334155;
+  color: var(--color-text-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -92,7 +96,7 @@ video.media {
 .actions {
   display: flex;
   gap: var(--space-2);
-  margin: var(--space-2) 0 0 -10px;
+  margin: var(--space-2) -10px 0;
 }
 
 .actions button {
@@ -122,6 +126,18 @@ video.media {
 .liked svg {
   fill: currentColor;
   animation: pop 200ms ease;
+}
+
+.actions .end {
+  margin-left: auto;
+}
+
+.actions button.saved {
+  color: var(--color-primary);
+}
+
+.saved svg {
+  fill: currentColor;
 }
 
 @keyframes pop {

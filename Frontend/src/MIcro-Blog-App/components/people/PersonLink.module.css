@@ -1,0 +1,12 @@
+.name {
+  border-radius: 4px;
+}
+
+.name:hover {
+  text-decoration: underline;
+}
+
+.picture {
+  flex-shrink: 0;
+  border-radius: 50%;
+}

@@ -112,6 +112,8 @@ export function PeopleProvider({ children }) {
         toggleFollow,
         isPending: (id) => pending.includes(id),
         isFollowing: (id) => Boolean(me?.following?.includes(id)),
+        // Counts your own follow as it is now, not as it was when the person was loaded
+        followerCount: (person) => withoutId(person.followers, userId).length + (me?.following?.includes(person.user) ? 1 : 0),
     }), [userId, me, status, pending, names, reload, requestName, toggleFollow]);
 
     return <PeopleContext.Provider value={value}>{children}</PeopleContext.Provider>;

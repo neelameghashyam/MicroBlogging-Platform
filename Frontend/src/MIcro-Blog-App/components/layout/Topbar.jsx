@@ -4,6 +4,7 @@ import { LogOut, Menu as MenuIcon } from 'lucide-react';
 import AuthContext from '../../context/AuthContext';
 import Menu from '../ui/Menu';
 import Brand from './Brand';
+import ThemeButton from './ThemeButton';
 import { navItemsFor } from './navItems';
 import styles from './Topbar.module.css';
 
@@ -18,6 +19,7 @@ export default function Topbar() {
                 {navItemsFor(state.user.role).filter(item => !item.short).map(({ to, label, icon: Icon }) => (
                     <Link key={to} to={to}><Icon size={18} aria-hidden="true" />{label}</Link>
                 ))}
+                <ThemeButton showLabel />
                 <button type="button" onClick={handleLogout}><LogOut size={18} aria-hidden="true" />Log out</button>
             </Menu>
         </header>

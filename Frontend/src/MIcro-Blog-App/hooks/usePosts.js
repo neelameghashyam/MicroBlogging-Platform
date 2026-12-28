@@ -4,12 +4,14 @@ import AuthContext from '../context/AuthContext';
 import { api, getErrorMessage, getFieldErrors } from '../utils/api';
 import usePagedList from './usePagedList';
 
-// Loads posts page by page (see usePagedList) and provides every action a post card needs
-export default function usePosts(load) {
+// Loads posts page by page (see usePagedList) and provides every action a post card needs.
+// savedOnly: the list only holds saved posts, so a post leaves it when it is unsaved.
+export default function usePosts(load, { savedOnly = false } = {}) {
     const { state } = useContext(AuthContext);
     const userId = state.user._id;
     const { items: posts, setItems: setPosts, ...list } = usePagedList(load);
     const liking = useRef(new Set());
+    const saving = useRef(new Set());
 
     const updatePost = (id, change) => setPosts(list => list.map(p => (p._id === id ? { ...p, ...change(p) } : p)));
 
@@ -25,6 +27,23 @@ export default function usePosts(load) {
             toast.error(getErrorMessage(err, 'Could not update your like.'));
         } finally {
             liking.current.delete(post._id);
+        }
+    };
+
+    const toggleSave = async (post) => {
+        if (saving.current.has(post._id)) return;
+        saving.current.add(post._id);
+        const { saved } = post;
+        const url = `/api/post/save/${post._id}`;
+        updatePost(post._id, () => ({ saved: !saved }));
+        try {
+            await (saved ? api.delete(url) : api.put(url));
+            if (saved && savedOnly) setPosts(list => list.filter(p => p._id !== post._id));
+        } catch (err) {
+            updatePost(post._id, () => ({ saved }));
+            toast.error(getErrorMessage(err, 'Could not update your saved posts.'));
+        } finally {
+            saving.current.delete(post._id);
         }
     };
 
@@ -74,5 +93,5 @@ export default function usePosts(load) {
         }
     };
 
-    return { posts, ...list, actions: { toggleLike, addComment, deleteComment, editPost, deletePost } };
+    return { posts, ...list, actions: { toggleLike, toggleSave, addComment, deleteComment, editPost, deletePost } };
 }

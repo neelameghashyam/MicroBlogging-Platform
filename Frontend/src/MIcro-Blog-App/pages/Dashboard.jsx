@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Heart, MessageCircle, Pencil, SquarePen, Trash2 } from 'lucide-react';
 import AuthContext from '../context/AuthContext';
 import usePosts from '../hooks/usePosts';
@@ -35,7 +36,7 @@ function PostRow({ post, actions }) {
     return (
         <li className={styles.row}>
             <div className={styles.heading}>
-                <h2>{post.title}</h2>
+                <h2><Link to={`/post/${post._id}`}>{post.title}</Link></h2>
                 <div className={styles.buttons}>
                     <Button variant="ghost" size="sm" icon={Pencil} aria-label={`Edit “${post.title}”`} onClick={() => setEditing(true)}>Edit</Button>
                     <Button variant="ghost" size="sm" icon={Trash2} aria-label={`Delete “${post.title}”`} onClick={() => setDeleting(true)}>Delete</Button>

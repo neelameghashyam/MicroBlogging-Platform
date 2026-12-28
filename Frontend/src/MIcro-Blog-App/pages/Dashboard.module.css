@@ -24,6 +24,10 @@
   gap: var(--space-3);
 }
 
+.heading h2 a:hover {
+  text-decoration: underline;
+}
+
 .heading h2 {
   min-width: 0;
   padding-top: 5px;
@@ -41,7 +45,7 @@
 .preview {
   display: -webkit-box;
   overflow: hidden;
-  color: #475569;
+  color: var(--color-text-soft);
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

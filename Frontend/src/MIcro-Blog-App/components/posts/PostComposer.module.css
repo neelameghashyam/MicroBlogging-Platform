@@ -21,7 +21,7 @@
 }
 
 .prompt:hover {
-  border-color: #cbd5e1;
+  border-color: var(--color-border-hover);
 }
 
 .composer {

@@ -2,6 +2,7 @@ import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
 import request from "supertest";
 import { useTestDb, makeApp, signUp, PNG } from "./helpers.js";
+import Bookmark from "../app/models/bookmark-model.js";
 import Profile from "../app/models/profile-model.js";
 
 await useTestDb("content");
@@ -207,6 +208,61 @@ describe("posts", () => {
     assert.equal((await ann.post("/api/post/create").send({ title: "", body: "x" })).status, 400);
     assert.equal((await ann.put(`/api/post/comments/${first._id}`).send({ body: "  " })).status, 400);
     assert.equal((await ann.put("/api/post/edit/bad-id").send({ title: "a", body: "b" })).status, 400);
+  });
+});
+
+describe("single post and saved posts", () => {
+  let one, two;
+  const savedBy = async (c) => (await c.get("/api/post/saved")).body.map((p) => p.title);
+  before(async () => {
+    one = await post(ann, "Keep one");
+    two = await post(ann, "Keep two");
+  });
+
+  it("returns one post, 404 when missing, 400 for a bad id, 401 for visitors", async () => {
+    const res = await ben.get(`/api/post/get/${one._id}`);
+    assert.equal(res.body.title, "Keep one");
+    assert.equal(res.body.saved, false);
+    assert.equal((await ben.get("/api/post/get/0123456789abcdef01234567")).status, 404);
+    assert.equal((await ben.get("/api/post/get/bad-id")).status, 400);
+    assert.equal((await request(app).get(`/api/post/get/${one._id}`)).status, 401);
+    assert.equal((await request(app).get("/api/post/saved")).status, 401);
+  });
+
+  it("saves once, also when asked twice at the same moment, last saved first", async () => {
+    const twice = await Promise.all([1, 2].map(() => ben.put(`/api/post/save/${one._id}`)));
+    assert.deepEqual(twice.map((r) => r.status), [200, 200]);
+    await ben.put(`/api/post/save/${two._id}`);
+    assert.deepEqual(await savedBy(ben), ["Keep two", "Keep one"]);
+    assert.deepEqual((await ben.get("/api/post/saved?limit=1&skip=1")).body.map((p) => p.title), ["Keep one"]);
+    assert.equal((await ben.put("/api/post/save/0123456789abcdef01234567")).status, 404);
+  });
+
+  it("keeps saved posts private", async () => {
+    assert.deepEqual(await savedBy(ann), []);
+    const seen = async (c) => (await c.get(`/api/post/get-posts/${ann.id}`)).body.find((p) => p._id === one._id);
+    assert.equal((await seen(ben)).saved, true);
+    assert.equal((await seen(ann)).saved, false);
+  });
+
+  it("unsaves only for yourself, and is safe to repeat", async () => {
+    await mod.put(`/api/post/save/${one._id}`);
+    await ben.delete(`/api/post/save/${one._id}`);
+    assert.equal((await ben.delete(`/api/post/save/${one._id}`)).status, 200);
+    assert.deepEqual(await savedBy(ben), ["Keep two"]);
+    assert.deepEqual(await savedBy(mod), ["Keep one"]);
+  });
+
+  it("removes bookmarks together with the post or the account", async () => {
+    await ann.delete(`/api/post/delete/${one._id}`);
+    assert.equal(await Bookmark.countDocuments({ post: one._id }), 0);
+    const gone = await signUp(app, "gone@test.dev", "Gone Person");
+    const theirs = await post(gone, "Theirs");
+    await gone.put(`/api/post/save/${two._id}`);
+    await ben.put(`/api/post/save/${theirs._id}`);
+    await admin.delete(`/api/user/deleteUser/${gone.id}`);
+    assert.equal(await Bookmark.countDocuments({ $or: [{ user: gone.id }, { post: theirs._id }] }), 0);
+    assert.deepEqual(await savedBy(ben), ["Keep two"]);
   });
 });
 

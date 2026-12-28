@@ -42,6 +42,15 @@ export const fetchFeed = async (skip) => (await getPage('/api/post/feed', skip))
 
 export const fetchUserPosts = async (skip, userId) => (await getPage(`/api/post/get-posts/${userId}`, skip)).data;
 
+export const fetchPost = async (id) => (await api.get(`/api/post/get/${id}`)).data;
+
+export const fetchSavedPosts = async (skip) => (await getPage('/api/post/saved', skip)).data;
+
+export const fetchProfile = async (userId) => (await api.get(`/api/profile/get/${userId}`)).data;
+
+// The API answers 404 for something that is gone and 400 for an id that can't exist
+export const isMissing = (err) => [400, 404].includes(err.response?.status);
+
 // { posts, likes, comments } over all of the user's own posts
 export const fetchPostStats = async () => (await api.get('/api/post/stats')).data;
 
