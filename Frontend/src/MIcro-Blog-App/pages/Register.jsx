@@ -5,6 +5,7 @@ import AuthLayout from '../components/auth/AuthLayout';
 import PasswordRules from '../components/auth/PasswordRules';
 import Button from '../components/ui/Button';
 import FormField from '../components/ui/FormField';
+import { looksLikeEmail } from '../utils/format';
 import { isStrongPassword } from '../utils/password';
 import styles from '../components/auth/AuthForm.module.css';
 
@@ -20,7 +21,7 @@ export default function Register() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         const found = {};
-        if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = 'Enter a valid email address.';
+        if (!looksLikeEmail(email)) found.email = 'Enter a valid email address.';
         if (!isStrongPassword(password)) found.password = 'Your password needs to meet every requirement below.';
         setErrors(found);
         setMessage('');

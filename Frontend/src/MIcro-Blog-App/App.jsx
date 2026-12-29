@@ -7,7 +7,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 import AuthContext from './context/AuthContext';
 import useTheme from './hooks/useTheme';
-import AuthorizRoute from './components/AuthorizeRoute';
+import AuthorizedRoute from './components/AuthorizedRoute';
 import PrivateRoute from './components/PrivateRoute';
 import AppLayout from './components/layout/AppLayout';
 import AllPosts from './pages/AllPosts';
@@ -59,9 +59,9 @@ function App() {
                     <Route path="/dashboard" element={<Dashboard />} />
                     <Route path="/resetPassword" element={<ResetPassword />} />
                     <Route path="/listUsers" element={
-                        <AuthorizRoute permittedRoles={['admin', 'moderator']}>
+                        <AuthorizedRoute permittedRoles={['admin', 'moderator']}>
                             <ListUsers />
-                        </AuthorizRoute>
+                        </AuthorizedRoute>
                     } />
                 </Route>
 

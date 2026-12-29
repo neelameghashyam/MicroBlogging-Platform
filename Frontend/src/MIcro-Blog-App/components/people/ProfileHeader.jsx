@@ -1,8 +1,11 @@
+import usePageTitle from '../../hooks/usePageTitle';
 import UserAvatar from '../ui/UserAvatar';
 import styles from './ProfileHeader.module.css';
 
 // action: the button next to the picture. children: shown under the bio.
 export default function ProfileHeader({ profile, action, children }) {
+    usePageTitle(profile.userName);
+
     return (
         <header className={styles.header}>
             <div className={styles.cover} />
