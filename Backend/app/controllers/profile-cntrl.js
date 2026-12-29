@@ -1,6 +1,5 @@
 import mongoose from "mongoose";
 import Profile from "../models/profile-model.js";
-import { validationResult } from "express-validator";
 import { saveMedia, removeMedia, MediaError } from "../services/media.js";
 import { paging, searchTerm, serverError } from "../utils/http.js";
 
@@ -8,11 +7,6 @@ const profileCntrl = {};
 
 // Create Profile
 profileCntrl.create = async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
-  }
-
   const { userName, bio } = req.body;
   let file;
   try {
@@ -37,11 +31,6 @@ profileCntrl.create = async (req, res) => {
 
 // Edit Profile (always the logged-in user's own profile)
 profileCntrl.edit = async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ errors: errors.array() });
-  }
-
   const userID = req.userID;
   const body = req.body;
   let file;

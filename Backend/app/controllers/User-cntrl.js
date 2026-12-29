@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import { validationResult } from "express-validator";
 import bcryptjs from "bcryptjs";
 import User from "../models/user-model.js";
 import Profile from "../models/profile-model.js";
@@ -44,10 +43,6 @@ const createAccount = async (email, passwordHash) => {
 };
 
 userCtrl.register = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     const { email, password } = req.body;
     try {
         // Always hashed, so known and unknown addresses take the same time
@@ -83,10 +78,6 @@ userCtrl.register = async (req, res) => {
 // anyone can sign up with somebody else's address: without it, the owner of that address
 // could open the link and activate an account whose password a stranger knows.
 userCtrl.verify = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     const { token, password } = req.body;
     try {
         const pending = await PendingUser.findOne({ tokenHash: hashToken(token), expiresAt: { $gt: new Date() } });
@@ -119,10 +110,6 @@ userCtrl.session = async (req, res) => {
 };
 
 userCtrl.login = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     const { email, password } = req.body;
     try {
         const user = await User.findOne({ email });
@@ -147,10 +134,6 @@ userCtrl.logout = (req, res) => {
 };
 
 userCtrl.resetPassword = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     const { password, newPassword } = req.body;
     try {
         const user = await User.findById(req.userID);
@@ -166,7 +149,7 @@ userCtrl.resetPassword = async (req, res) => {
         await user.save();
         await PasswordReset.deleteMany({ user: user._id });
         clearAuthCookie(res);
-        res.status(200).json({ message: "password reset sucessfully" });
+        res.status(200).json({ message: "password changed successfully" });
     } catch (err) {
         serverError(res, err);
     }
@@ -180,10 +163,6 @@ const emailResetLink = async (user) => {
 
 // Emails a link for choosing a new password
 userCtrl.forgotPassword = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     if (!canSendMail()) {
         return res.status(503).json({ error: "This site can't send emails, so passwords can't be reset here." });
     }
@@ -200,10 +179,6 @@ userCtrl.forgotPassword = async (req, res) => {
 // Sets the new password from the emailed link and logs in. Logging in here also means that
 // somebody who guessed too often before resetting isn't still locked out of the login page.
 userCtrl.newPassword = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     const { token, newPassword } = req.body;
     try {
         // Hashed first, so the link isn't used up if this fails. Deleting makes it work only once.
@@ -301,10 +276,6 @@ userCtrl.destroy = async (req, res) => {
 };
 
 userCtrl.changeRole = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     try {
         const { id } = req.params;
         if (id === req.userID) {

@@ -2,7 +2,6 @@ import mongoose from "mongoose";
 import Post from "../models/post-model.js";
 import Bookmark from "../models/bookmark-model.js";
 import Profile from "../models/profile-model.js";
-import { validationResult } from "express-validator";
 import { saveMedia, removeMedia, MediaError } from "../services/media.js";
 import { escapeRegex, paging, searchTerm, serverError } from "../utils/http.js";
 
@@ -50,11 +49,6 @@ const searchFilter = async ({ q, topic }) => {
 
 // Create a new post
 postCntrl.create = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
-
     const { title, body, keywords } = req.body;
     let file;
     try {
@@ -77,11 +71,6 @@ postCntrl.create = async (req, res) => {
 
 // Edit a post
 postCntrl.edit = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
-
     const { id } = req.params;
 
     let file;
@@ -279,10 +268,6 @@ postCntrl.getPostsOfUser = async (req, res) => {
 
 // Add a comment to a post. Answers with the updated post, so the new comment can be shown.
 postCntrl.comment = async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-        return res.status(400).json({ errors: errors.array() });
-    }
     try {
         const post = await Post.findByIdAndUpdate(
             req.params.id,
