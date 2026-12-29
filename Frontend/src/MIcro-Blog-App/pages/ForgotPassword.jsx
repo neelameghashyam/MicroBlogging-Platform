@@ -4,6 +4,7 @@ import AuthContext from '../context/AuthContext';
 import AuthLayout from '../components/auth/AuthLayout';
 import Button from '../components/ui/Button';
 import FormField from '../components/ui/FormField';
+import { looksLikeEmail } from '../utils/format';
 import styles from '../components/auth/AuthForm.module.css';
 
 export default function ForgotPassword() {
@@ -17,7 +18,7 @@ export default function ForgotPassword() {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        const valid = /^\S+@\S+\.\S+$/.test(email.trim());
+        const valid = looksLikeEmail(email);
         setError(valid ? '' : 'Enter a valid email address.');
         setMessage('');
         if (!valid) return;

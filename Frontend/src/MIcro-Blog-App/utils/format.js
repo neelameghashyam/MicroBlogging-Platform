@@ -20,3 +20,6 @@ export const parseKeywords = (keywords) => [
 ];
 
 export const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+// Only catches typing mistakes. The backend decides what is valid.
+export const looksLikeEmail = (value) => /^\S+@\S+\.\S+$/.test(value.trim());

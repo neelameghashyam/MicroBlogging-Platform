@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, FileX } from 'lucide-react';
+import usePageTitle from '../hooks/usePageTitle';
 import usePosts from '../hooks/usePosts';
 import PostList from '../components/posts/PostList';
 import Button from '../components/ui/Button';
@@ -19,8 +20,11 @@ function SinglePost({ id }) {
         }
     }, [id]);
 
+    const list = usePosts(load);
+    usePageTitle(list.posts?.[0]?.title || 'Post');
+
     return (
-        <PostList {...usePosts(load)} standalone empty={
+        <PostList {...list} standalone empty={
             <EmptyState icon={FileX} title="Post not found" action={<Button to="/allPosts">Explore posts</Button>}>
                 It may have been deleted, or the link isn't complete.
             </EmptyState>

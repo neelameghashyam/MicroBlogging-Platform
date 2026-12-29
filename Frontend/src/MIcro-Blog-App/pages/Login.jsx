@@ -28,7 +28,7 @@ export default function Login() {
     };
 
     return (
-        <AuthLayout title="Welcome back" description="Log in to see what people are sharing."
+        <AuthLayout title="Welcome back" pageTitle="Log in" description="Log in to see what people are sharing."
             footer={<>New to MicroBlog? <Link to="/register">Create an account</Link></>}>
             <form className={styles.form} onSubmit={handleSubmit} noValidate>
                 {message && <p className={styles.message} role="alert">{message}</p>}

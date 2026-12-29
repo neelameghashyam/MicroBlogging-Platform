@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AuthContext from '../context/AuthContext';
 import AuthProvider from './AuthProvider';
 import PrivateRoute from './PrivateRoute';
-import AuthorizRoute from './AuthorizeRoute';
+import AuthorizedRoute from './AuthorizedRoute';
 import ForgotPassword from '../pages/ForgotPassword';
 import Login from '../pages/Login';
 import NewPassword from '../pages/NewPassword';
@@ -100,6 +100,15 @@ describe('session', () => {
 });
 
 describe('Login page', () => {
+    it('names the browser tab', async () => {
+        session(null);
+        const { unmount } = renderAt('/login');
+        await loginHeading();
+        expect(document.title).toBe('Log in · MicroBlog');
+        unmount();
+        expect(document.title).toBe('MicroBlog');
+    });
+
     const submit = async (email, password) => {
         const user = userEvent.setup();
         session(null);
@@ -247,6 +256,15 @@ describe('forgotten password', () => {
         expect(axios.post).toHaveBeenLastCalledWith('/api/user/new-password', { token: 'the-token', newPassword: 'Newer@1234' });
     });
 
+    it('ticks off the same rules that are checked on saving', async () => {
+        const user = userEvent.setup();
+        session(null);
+        renderAt('/new-password#the-token');
+        expect(screen.queryAllByText('(done)')).toHaveLength(0);
+        await user.type(screen.getByLabelText('New password'), ' Aa1!xyz'); // 8 characters with the space
+        expect(screen.getAllByText('(done)')).toHaveLength(6);
+    });
+
     it('refuses passwords that do not match', async () => {
         axios.post.mockClear();
         await choose('Newer@1234', 'Other@1234');
@@ -267,13 +285,13 @@ describe('forgotten password', () => {
     });
 });
 
-describe('AuthorizRoute', () => {
+describe('AuthorizedRoute', () => {
     const renderWith = (role) =>
         render(
             <MemoryRouter initialEntries={['/admin']}>
                 <AuthContext.Provider value={{ state: { user: { role } } }}>
                     <Routes>
-                        <Route path="/admin" element={<AuthorizRoute permittedRoles={['admin', 'moderator']}><p>admin page</p></AuthorizRoute>} />
+                        <Route path="/admin" element={<AuthorizedRoute permittedRoles={['admin', 'moderator']}><p>admin page</p></AuthorizedRoute>} />
                         <Route path="/forbidden" element={<p>forbidden page</p>} />
                     </Routes>
                 </AuthContext.Provider>

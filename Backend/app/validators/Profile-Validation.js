@@ -1,4 +1,4 @@
-const proflieSchema = {
+const profileSchema = {
   userName: {
     exists: { errorMessage: "userName field is required", bail: true },
     isString: { errorMessage: "userName must be a string", bail: true },
@@ -20,4 +20,4 @@ const proflieSchema = {
   },
 };
 
-export default proflieSchema;
+export default profileSchema;
